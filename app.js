@@ -90,8 +90,39 @@
       <td><button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button></td></tr>`).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
+  async function loadInvoiceOptions() {
+    const party = $("invoiceParty"), product = $("invoiceProduct");
+    const type = $("invoiceType").value;
+    const eligible = partiesCache.filter(p => type === "sale" ? ["customer","both"].includes(p.party_type) : ["supplier","both"].includes(p.party_type));
+    party.innerHTML = '<option value="">Party चुनें</option>' + eligible.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+    product.innerHTML = '<option value="">Product चुनें</option>' + productsCache.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  }
+  async function loadDraftInvoices() {
+    const { data, error } = await client.from("invoices")
+      .select("invoice_no,invoice_type,invoice_date,total_amount,status,parties(name)")
+      .eq("owner_id", currentUser.id).eq("status", "draft")
+      .order("created_at", { ascending: false }).limit(30);
+    if (error) throw error;
+    $("invoiceRows").innerHTML = data?.length ? data.map(row => `<tr>
+      <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
+      <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
+      <td>${money(row.total_amount)}</td><td>Draft</td></tr>`).join("") : '<tr><td colspan="6">अभी कोई Draft invoice नहीं है।</td></tr>';
+  }
   async function refreshMasters() {
     await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
+    await loadInvoiceOptions();
+    await loadDraftInvoices();
+  }
+  function invoiceAmounts() {
+    const qty = Number($("invoiceQty").value || 0), rate = Number($("invoiceRate").value || 0);
+    const gst = Number($("invoiceGst").value || 0), discount = Number($("invoiceDiscount").value || 0);
+    const subtotal = Math.max(0, qty * rate);
+    const tax = subtotal * gst / 100;
+    const total = Math.max(0, subtotal + tax - discount);
+    $("invoiceSubtotal").textContent = money(subtotal);
+    $("invoiceTax").textContent = money(tax);
+    $("invoiceGrandTotal").textContent = money(total);
+    return { qty, rate, gst, discount, subtotal, tax, total };
   }
 
   async function start() {
@@ -103,7 +134,7 @@
     if (data.session?.user) {
       currentUser = data.session.user;
       showApp();
-      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); }
+      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); await loadDraftInvoices(); }
       catch (e) { setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true); }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
@@ -111,7 +142,7 @@
       if (!currentUser) showLogin();
       else {
         showApp();
-        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).catch(e =>
+        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); await loadDraftInvoices(); }).catch(e =>
           setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true)), 0);
       }
     });
@@ -168,6 +199,48 @@
     $("productPurchase").value = "0"; $("productSale").value = "0"; $("productStock").value = "0";
     setMessage("productMessage", "Product सफलतापूर्वक सेव हो गया।");
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
+  });
+
+  $("invoiceType").addEventListener("change", loadInvoiceOptions);
+  $("invoiceProduct").addEventListener("change", () => {
+    const p = productsCache.find(x => x.id === $("invoiceProduct").value);
+    if (!p) return;
+    $("invoiceRate").value = $("invoiceType").value === "sale" ? Number(p.sale_rate || 0) : Number(p.purchase_rate || 0);
+    $("invoiceGst").value = Number(p.gst_percent || 0);
+    invoiceAmounts();
+  });
+  ["invoiceQty","invoiceRate","invoiceGst","invoiceDiscount"].forEach(id => $(id).addEventListener("input", invoiceAmounts));
+  $("invoiceForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!currentUser) return;
+    const values = invoiceAmounts();
+    const invoiceNo = $("invoiceNumber").value.trim();
+    if (!invoiceNo || !$("invoiceParty").value || !$("invoiceProduct").value || values.qty <= 0 || values.rate < 0 ||
+        values.gst < 0 || values.gst > 100 || values.discount > values.subtotal + values.tax) {
+      return setMessage("invoiceMessage", "कृपया सही Invoice details भरें। Discount कुल राशि से अधिक नहीं हो सकता।", true);
+    }
+    setMessage("invoiceMessage", "Draft सेव हो रहा है…");
+    const type = $("invoiceType").value;
+    const header = { owner_id: currentUser.id, invoice_no: invoiceNo, invoice_type: type,
+      party_id: $("invoiceParty").value, invoice_date: $("invoiceDate").value,
+      subtotal: values.subtotal, tax_amount: values.tax, discount: values.discount,
+      total_amount: values.total, status: "draft", notes: "Single-line draft entry" };
+    const { data: saved, error } = await client.from("invoices").insert(header).select("id").single();
+    if (error) return setMessage("invoiceMessage", error.message, true);
+    const selectedProduct = productsCache.find(p => p.id === $("invoiceProduct").value);
+    const line = { owner_id: currentUser.id, invoice_id: saved.id, product_id: selectedProduct.id,
+      description: selectedProduct.name, quantity: values.qty, rate: values.rate,
+      gst_percent: values.gst, amount: values.subtotal };
+    const { error: itemError } = await client.from("invoice_items").insert(line);
+    if (itemError) {
+      await client.from("invoices").delete().eq("id", saved.id).eq("owner_id", currentUser.id);
+      return setMessage("invoiceMessage", "Invoice item सेव नहीं हुआ; Draft हटाने का प्रयास किया गया। " + itemError.message, true);
+    }
+    $("invoiceForm").reset();
+    $("invoiceDate").value = new Date().toISOString().slice(0,10);
+    $("invoiceQty").value = "1"; $("invoiceRate").value = "0"; $("invoiceGst").value = "0"; $("invoiceDiscount").value = "0";
+    await loadInvoiceOptions(); invoiceAmounts(); await loadDraftInvoices();
+    setMessage("invoiceMessage", "Draft invoice सफलतापूर्वक सेव हो गया। अभी stock या posted sales/purchase में बदलाव नहीं हुआ है।");
   });
 
   $("partySearch").addEventListener("input", renderParties);
