@@ -109,14 +109,10 @@
             </div>
             <div class="form-row">
               <div><label for="invoiceParty">Customer / Supplier *</label><select id="invoiceParty" required><option value="">पहले Party जोड़ें</option></select></div>
-              <div><label for="invoiceProduct">Product *</label><select id="invoiceProduct" required><option value="">पहले Product जोड़ें</option></select></div>
-              <div><label for="invoiceQty">Quantity *</label><input id="invoiceQty" type="number" min="0.001" step="0.001" value="1" required></div>
+              <div><label for="invoiceDiscount">Invoice Discount (₹)</label><input id="invoiceDiscount" type="number" min="0" step="0.01" value="0"></div>
             </div>
-            <div class="form-row">
-              <div><label for="invoiceRate">Rate (₹) *</label><input id="invoiceRate" type="number" min="0" step="0.01" value="0" required></div>
-              <div><label for="invoiceGst">GST %</label><input id="invoiceGst" type="number" min="0" max="100" step="0.01" value="0" required></div>
-              <div><label for="invoiceDiscount">Discount (₹)</label><input id="invoiceDiscount" type="number" min="0" step="0.01" value="0"></div>
-            </div>
+            <div class="panel-heading"><h3>Invoice Items</h3><button id="addInvoiceLine" class="secondary" type="button">+ Add Product</button></div>
+            <div id="invoiceLines" class="invoice-lines"></div>
             <div class="invoice-total"><span>Taxable: <strong id="invoiceSubtotal">₹0.00</strong></span><span>GST: <strong id="invoiceTax">₹0.00</strong></span><span>Total: <strong id="invoiceGrandTotal">₹0.00</strong></span></div>
             <button class="primary" type="submit">Save Draft Invoice</button>
             <p id="invoiceMessage" class="message" role="status"></p>
