@@ -126,6 +126,8 @@
   }
 
   async function start() {
+    const now = new Date();
+    $("invoiceDate").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
     if (!hasConfig) return showLogin("Supabase publishable/anon key अभी config.js में जोड़नी बाकी है।");
     if (!window.supabase?.createClient) return showLogin("Supabase library load नहीं हुई। Internet connection जाँचें और refresh करें।");
     client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
@@ -237,7 +239,8 @@
       return setMessage("invoiceMessage", "Invoice item सेव नहीं हुआ; Draft हटाने का प्रयास किया गया। " + itemError.message, true);
     }
     $("invoiceForm").reset();
-    $("invoiceDate").value = new Date().toISOString().slice(0,10);
+    const today = new Date();
+    $("invoiceDate").value = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0,10);
     $("invoiceQty").value = "1"; $("invoiceRate").value = "0"; $("invoiceGst").value = "0"; $("invoiceDiscount").value = "0";
     await loadInvoiceOptions(); invoiceAmounts(); await loadDraftInvoices();
     setMessage("invoiceMessage", "Draft invoice सफलतापूर्वक सेव हो गया। अभी stock या posted sales/purchase में बदलाव नहीं हुआ है।");
