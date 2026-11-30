@@ -180,6 +180,26 @@
           <p id="financialReportMessage" class="message" role="status"></p>
         </article>
       </section>
+      <section class="workspace">
+        <div class="section-heading"><div><p class="eyebrow">DOUBLE-ENTRY ACCOUNTING</p><h2>Trial Balance • Profit & Loss • Balance Sheet</h2></div><span class="muted">Journal आधारित रिपोर्ट</span></div>
+        <article class="panel">
+          <div class="ledger-toolbar"><p class="hint">पहले Supabase में नई migration लागू करें। फिर Refresh दबाकर वास्तविक Journal Reports देखें।</p><button id="refreshAccountingReports" class="primary" type="button">Refresh Accounting Reports</button></div>
+          <p id="accountingReportsMessage" class="message" role="status">Accounting database migration लागू होने की प्रतीक्षा है।</p>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Trial Balance Debit</span><strong id="tbDebit">₹0.00</strong></article>
+            <article class="stat-card"><span>Trial Balance Credit</span><strong id="tbCredit">₹0.00</strong></article>
+            <article class="stat-card"><span>Net Profit / (Loss)</span><strong id="pnlNet">₹0.00</strong></article>
+            <article class="stat-card"><span>Trial Balance Status</span><strong id="tbStatus">—</strong></article>
+          </div>
+          <h3>Trial Balance</h3>
+          <div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Debit ₹</th><th>Credit ₹</th></tr></thead><tbody id="trialBalanceRows"><tr><td colspan="5">Migration के बाद रिपोर्ट यहाँ आएगी।</td></tr></tbody></table></div>
+          <h3>Profit & Loss</h3>
+          <div class="table-wrap"><table><thead><tr><th>Account</th><th>Type</th><th>Amount ₹</th></tr></thead><tbody id="profitLossRows"><tr><td colspan="3">अभी रिपोर्ट उपलब्ध नहीं है।</td></tr></tbody></table></div>
+          <h3>Balance Sheet</h3>
+          <div class="table-wrap"><table><thead><tr><th>Account</th><th>Type</th><th>Amount ₹</th></tr></thead><tbody id="balanceSheetRows"><tr><td colspan="3">अभी रिपोर्ट उपलब्ध नहीं है।</td></tr></tbody></table></div>
+          <p class="hint">पहला संस्करण invoice और receipt/payment journals बनाता है। GST returns, party opening balances, expense vouchers, capital entries, bank reconciliation और valuation adjustments अभी अलग चरण में हैं।</p>
+        </article>
+      </section>
       <section class="module-section">
         <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>अन्य Accounting Modules</h2></div><span class="muted">अगले चरण में</span></div>
         <div class="module-grid">
