@@ -149,6 +149,18 @@
         <article class="panel"><h3>Payment / Receipt History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Amount ₹</th><th>Mode</th><th>Reference</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></article>
       </section>
 
+
+      <section class="workspace">
+        <div class="section-heading"><div><p class="eyebrow">PARTY ACCOUNTS</p><h2>Customer / Supplier Ledger</h2></div><span class="muted">Party-wise Debit • Credit • Balance</span></div>
+        <article class="panel">
+          <div class="ledger-toolbar"><div><label for="ledgerParty">Party चुनें</label><select id="ledgerParty"><option value="">Party चुनें</option></select></div><div class="ledger-actions"><button id="ledgerExport" class="secondary" type="button">Export Excel (CSV)</button><button id="ledgerPrint" class="secondary" type="button">Print Ledger</button></div></div>
+          <p id="ledgerMessage" class="message" role="status"></p>
+          <div class="ledger-summary"><span>Opening Balance <strong id="ledgerOpening">₹0.00</strong></span><span>Closing Balance <strong id="ledgerClosing">₹0.00</strong></span></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Particulars</th><th>Debit ₹</th><th>Credit ₹</th><th>Running Balance</th></tr></thead><tbody id="ledgerRows"><tr><td colspan="6">Ledger देखने के लिए Party चुनें।</td></tr></tbody></table></div>
+          <p class="hint">Sales Invoice Debit, Purchase Bill Credit, Receipt Credit और Payment Debit में दिखेंगे। Opening balance Customer के लिए Dr और Supplier के लिए Cr माना गया है; Both Party के लिए Dr माना गया है।</p>
+        </article>
+      </section>
+
       <section class="module-section">
         <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>अन्य Accounting Modules</h2></div><span class="muted">अगले चरण में</span></div>
         <div class="module-grid">
