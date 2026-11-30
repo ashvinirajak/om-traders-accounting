@@ -212,6 +212,21 @@
     window.omLedgerExport=()=>{const lines=[["Date","Reference","Particulars","Debit INR","Credit INR","Balance"],["","Opening Balance",openingDebit?"Debit":"Credit",openingDebit?opening:0,openingDebit?0:opening,opening]];for(const e of rows)lines.push([e.date,e.ref,e.type,e.debit,e.credit,e.balance]);const csv=lines.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="OMT-Ledger-"+(party?.name||"Party").replace(/[^a-z0-9-]/gi,"_")+".csv";link.click();URL.revokeObjectURL(url);};
   }
 
+  async function loadDayBook() {
+    const from = $("reportFrom").value, to = $("reportTo").value;
+    let iq = client.from("invoices").select("invoice_no,invoice_type,invoice_date,total_amount,parties(name)").eq("owner_id", currentUser.id).eq("status", "posted").order("invoice_date");
+    let tq = client.from("transactions").select("transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)").eq("owner_id", currentUser.id).order("transaction_date");
+    if (from) { iq = iq.gte("invoice_date", from); tq = tq.gte("transaction_date", from); }
+    if (to) { iq = iq.lte("invoice_date", to); tq = tq.lte("transaction_date", to); }
+    const results = await Promise.all([iq, tq]); if (results[0].error) throw results[0].error; if (results[1].error) throw results[1].error;
+    const rows = (results[0].data || []).map(x => ({date:x.invoice_date,ref:x.invoice_no,type:x.invoice_type==="sale"?"Sales":"Purchase",party:x.parties?.name||"",amount:Number(x.total_amount||0),mode:""})).concat((results[1].data || []).map(x => ({date:x.transaction_date,ref:x.reference_no||"—",type:x.transaction_type==="receipt"?"Receipt":"Payment",party:x.parties?.name||"",amount:Number(x.amount||0),mode:x.payment_mode||""})));
+    rows.sort((x,y) => x.date.localeCompare(y.date) || x.type.localeCompare(y.type));
+    const totals = {Sales:0,Purchase:0,Receipt:0,Payment:0}; rows.forEach(x => { totals[x.type] += x.amount; });
+    $("reportSales").textContent=money(totals.Sales); $("reportPurchase").textContent=money(totals.Purchase); $("reportReceipt").textContent=money(totals.Receipt); $("reportPayment").textContent=money(totals.Payment);
+    $("dayBookRows").innerHTML = rows.length ? rows.map(x => "<tr><td>"+escapeHtml(x.date)+"</td><td>"+escapeHtml(x.ref)+"</td><td>"+escapeHtml(x.type)+"</td><td>"+escapeHtml(x.party)+"</td><td>"+money(x.amount)+"</td><td>"+escapeHtml(x.mode||"—")+"</td></tr>").join("") : '<tr><td colspan="6">इस अवधि में कोई रिकॉर्ड नहीं।</td></tr>';
+    window.omDayBookExport = () => { const data=[["Date","Reference","Type","Party","Amount INR","Mode"]].concat(rows.map(x=>[x.date,x.ref,x.type,x.party,x.amount,x.mode])); const csv=data.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"); const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})); const link=document.createElement("a"); link.href=url; link.download="OMT-Day-Book.csv"; link.click(); URL.revokeObjectURL(url); };
+  }
+
   async function refreshMasters() {
     await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
     await loadInvoiceOptions();
@@ -363,6 +378,8 @@
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");await loadTransactions();});
 
+  $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("ledgerMessage", e.message, true)));
+  $("dayBookExport").addEventListener("click", () => { if (window.omDayBookExport) window.omDayBookExport(); else loadDayBook().then(() => window.omDayBookExport?.()).catch(e => alert(e.message)); });
   $("ledgerParty").addEventListener("change",()=>loadPartyLedger().catch(e=>setMessage("ledgerMessage",e.message,true)));
   $("ledgerExport").addEventListener("click",()=>{if(window.omLedgerExport)window.omLedgerExport();});
   $("ledgerPrint").addEventListener("click",()=>window.print());
