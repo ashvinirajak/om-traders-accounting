@@ -157,9 +157,9 @@
   function invoiceAmounts() {
     const qty = Number($("invoiceQty").value || 0), rate = Number($("invoiceRate").value || 0);
     const gst = Number($("invoiceGst").value || 0), discount = Number($("invoiceDiscount").value || 0);
-    const subtotal = Math.max(0, qty * rate);
-    const tax = subtotal * gst / 100;
-    const total = Math.max(0, subtotal + tax - discount);
+    const subtotal = Math.round(Math.max(0, qty * rate) * 100) / 100;
+    const tax = Math.round(subtotal * gst) / 100;
+    const total = Math.round(Math.max(0, subtotal + tax - discount) * 100) / 100;
     $("invoiceSubtotal").textContent = money(subtotal);
     $("invoiceTax").textContent = money(tax);
     $("invoiceGrandTotal").textContent = money(total);
