@@ -212,6 +212,25 @@
     window.omLedgerExport=()=>{const lines=[["Date","Reference","Particulars","Debit INR","Credit INR","Balance"],["","Opening Balance",openingDebit?"Debit":"Credit",openingDebit?opening:0,openingDebit?0:opening,opening]];for(const e of rows)lines.push([e.date,e.ref,e.type,e.debit,e.credit,e.balance]);const csv=lines.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="OMT-Ledger-"+(party?.name||"Party").replace(/[^a-z0-9-]/gi,"_")+".csv";link.click();URL.revokeObjectURL(url);};
   }
 
+  async function loadAccountingReports() {
+    setMessage("accountingReportsMessage","Journal Reports लोड हो रहे हैं…");
+    const {data,error}=await client.rpc("get_om_financial_reports");
+    if(error) throw error;
+    const tb=data?.trial_balance||[], pnl=data?.profit_and_loss||[], bs=data?.balance_sheet||[];
+    $("tbDebit").textContent=money(data?.totals?.debits||0);
+    $("tbCredit").textContent=money(data?.totals?.credits||0);
+    $("pnlNet").textContent=money(data?.totals?.net_profit||0);
+    $("tbStatus").textContent=data?.is_balanced?"Balanced":"Difference";
+    $("tbStatus").style.color=data?.is_balanced?"#16834a":"#c0392b";
+    $("trialBalanceRows").innerHTML=tb.length?tb.map(x=>{
+      const net=Number(x.net_debit||0);
+      return `<tr><td>${escapeHtml(x.account_code)}</td><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${net>0?money(net):"—"}</td><td>${net<0?money(-net):"—"}</td></tr>`;
+    }).join(""):'<tr><td colspan="5">कोई Journal Entry नहीं है।</td></tr>';
+    $("profitLossRows").innerHTML=pnl.length?pnl.map(x=>`<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="3">कोई आय/व्यय दर्ज नहीं है।</td></tr>';
+    $("balanceSheetRows").innerHTML=bs.length?bs.map(x=>`<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="3">कोई Balance Sheet Entry नहीं है।</td></tr>';
+    setMessage("accountingReportsMessage",data?.is_balanced?"रिपोर्ट अपडेट हुई। Trial Balance बराबर है।":"रिपोर्ट अपडेट हुई, लेकिन Trial Balance में अंतर है। कृपया Entries जाँचें।",!data?.is_balanced);
+  }
+
   async function loadFinancialOverview() {
     setMessage("financialReportMessage", "वित्तीय सारांश लोड हो रहा है…");
     const [invoices, transactions] = await Promise.all([
@@ -413,6 +432,7 @@
 
   $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("businessMessage", "Day Book: " + e.message, true)));
   $("refreshFinancialReport").addEventListener("click", () => loadFinancialOverview().catch(e => setMessage("financialReportMessage", e.message, true)));
+  $("refreshAccountingReports").addEventListener("click", () => loadAccountingReports().catch(e => setMessage("accountingReportsMessage", "Migration लागू करें या जाँचें: "+e.message, true)));
   $("dayBookExport").addEventListener("click", () => { if (window.omDayBookExport) window.omDayBookExport(); else loadDayBook().then(() => window.omDayBookExport?.()).catch(e => alert(e.message)); });
   $("ledgerParty").addEventListener("change",()=>loadPartyLedger().catch(e=>setMessage("ledgerMessage",e.message,true)));
   $("ledgerExport").addEventListener("click",()=>{if(window.omLedgerExport)window.omLedgerExport();});
