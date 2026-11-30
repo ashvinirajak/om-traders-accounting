@@ -74,7 +74,7 @@
   }
   async function loadProducts() {
     const { data, error } = await client.from("products")
-      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,gst_percent")
+      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
       .eq("owner_id", currentUser.id).order("name", { ascending: true });
     if (error) throw error;
     productsCache = data || [];
@@ -86,7 +86,7 @@
     $("productRows").innerHTML = rows.length ? rows.map(p => `<tr>
       <td><strong>${escapeHtml(p.name)}</strong><small class="cell-sub">${Number(p.gst_percent || 0)}% GST</small></td>
       <td>${escapeHtml(p.sku || "—")}</td><td>${money(p.sale_rate)}</td>
-      <td>${Number(p.opening_stock || 0).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
+      <td>${Number(p.current_stock ?? p.opening_stock ?? 0).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
       <td><button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button></td></tr>`).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
@@ -99,14 +99,55 @@
   }
   async function loadDraftInvoices() {
     const { data, error } = await client.from("invoices")
-      .select("invoice_no,invoice_type,invoice_date,total_amount,status,parties(name)")
-      .eq("owner_id", currentUser.id).eq("status", "draft")
-      .order("created_at", { ascending: false }).limit(30);
+      .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name)")
+      .eq("owner_id", currentUser.id)
+      .in("status", ["draft","posted"])
+      .order("created_at", { ascending: false }).limit(50);
     if (error) throw error;
     $("invoiceRows").innerHTML = data?.length ? data.map(row => `<tr>
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
-      <td>${money(row.total_amount)}</td><td>Draft</td></tr>`).join("") : '<tr><td colspan="6">अभी कोई Draft invoice नहीं है।</td></tr>';
+      <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
+      <td>${row.status === "draft" ? `<button class="table-action" data-post-invoice="${row.id}">Post</button>` : `<button class="table-action" data-print-invoice="${row.id}">Print</button>`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+  }
+  async function postInvoice(id, button) {
+    if (!confirm("इस Draft को Post करें? Posting के बाद Sales/Purchase totals और stock balance अपडेट होंगे।")) return;
+    button.disabled = true;
+    button.textContent = "Posting…";
+    const { data, error } = await client.rpc("post_om_invoice", { p_invoice_id: id });
+    if (error) {
+      button.disabled = false;
+      button.textContent = "Post";
+      alert("Invoice Post नहीं हुआ: " + error.message);
+      return;
+    }
+    await Promise.all([loadDashboard(), loadProducts(), loadDraftInvoices()]);
+    alert("Invoice " + (data?.invoice_no || "") + " सफलतापूर्वक Posted हो गया। Stock भी अपडेट हो गया है।");
+  }
+  async function printInvoice(id) {
+    const win = window.open("", "_blank");
+    if (!win) { alert("Print window blocked. कृपया इस साइट के लिए pop-ups allow करें।"); return; }
+    const { data: inv, error } = await client.from("invoices")
+      .select("*,parties(name,address,gstin,phone),invoice_items(quantity,rate,gst_percent,amount,description,products(name,hsn_code,unit))")
+      .eq("id", id).eq("owner_id", currentUser.id).eq("status", "posted").single();
+    if (error) { win.close(); alert("Invoice load नहीं हुआ: " + error.message); return; }
+    const { data: biz } = await client.from("businesses")
+      .select("business_name,address,phone,gstin").eq("owner_id", currentUser.id).maybeSingle();
+    const party = inv.parties || {};
+    const rows = (inv.invoice_items || []).map((item, i) => {
+      const taxable = Number(item.amount || 0);
+      const tax = taxable * Number(item.gst_percent || 0) / 100;
+      return `<tr><td>${i+1}</td><td>${escapeHtml(item.description || item.products?.name || "")}</td><td>${escapeHtml(item.products?.hsn_code || "—")}</td><td>${Number(item.quantity).toLocaleString("en-IN")} ${escapeHtml(item.products?.unit || "")}</td><td>₹${Number(item.rate).toFixed(2)}</td><td>${Number(item.gst_percent).toFixed(2)}%</td><td>₹${taxable.toFixed(2)}</td><td>₹${tax.toFixed(2)}</td><td>₹${(taxable+tax).toFixed(2)}</td></tr>`;
+    }).join("");
+    const title = inv.invoice_type === "sale" ? "TAX INVOICE" : "PURCHASE BILL";
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title} ${escapeHtml(inv.invoice_no)}</title><style>
+      body{font:14px Arial,sans-serif;color:#172033;margin:28px}h1,h2,p{margin:5px 0}.head{display:flex;justify-content:space-between;border-bottom:2px solid #222;padding-bottom:14px}.meta{display:flex;justify-content:space-between;margin:20px 0}.box{width:48%}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #999;padding:8px;text-align:left;font-size:12px}th{background:#f0f2f6}.totals{margin:18px 0 0 auto;width:280px}.totals div{display:flex;justify-content:space-between;padding:5px;border-bottom:1px solid #ddd}.sign{margin-top:65px;display:flex;justify-content:space-between}@media print{button{display:none}body{margin:12mm}}</style></head><body>
+      <div class="head"><div><h1>${escapeHtml(biz?.business_name || "OM TRADERS")}</h1><p>${escapeHtml(biz?.address || "")}</p><p>Phone: ${escapeHtml(biz?.phone || "—")} | GSTIN: ${escapeHtml(biz?.gstin || "—")}</p></div><div><h2>${title}</h2><p><b>No:</b> ${escapeHtml(inv.invoice_no)}</p><p><b>Date:</b> ${escapeHtml(inv.invoice_date)}</p><p><b>Status:</b> POSTED</p></div></div>
+      <div class="meta"><div class="box"><b>${inv.invoice_type === "sale" ? "Bill To" : "Supplier"}</b><h3>${escapeHtml(party.name || "")}</h3><p>${escapeHtml(party.address || "")}</p><p>GSTIN: ${escapeHtml(party.gstin || "—")}</p><p>Phone: ${escapeHtml(party.phone || "—")}</p></div></div>
+      <table><thead><tr><th>#</th><th>Product</th><th>HSN</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>GST Amt</th><th>Line Total</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="totals"><div><span>Taxable Amount</span><b>₹${Number(inv.subtotal).toFixed(2)}</b></div><div><span>GST Amount</span><b>₹${Number(inv.tax_amount).toFixed(2)}</b></div><div><span>Discount</span><b>₹${Number(inv.discount).toFixed(2)}</b></div><div><span>Grand Total</span><b>₹${Number(inv.total_amount).toFixed(2)}</b></div></div>
+      <div class="sign"><span>Customer Signature</span><span>For ${escapeHtml(biz?.business_name || "OM TRADERS")}<br><br>Authorized Signatory</span></div><script>window.onload=()=>window.print();<\/script></body></html>`);
+    win.document.close();
   }
   async function refreshMasters() {
     await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
@@ -246,6 +287,12 @@
     setMessage("invoiceMessage", "Draft invoice सफलतापूर्वक सेव हो गया। अभी stock या posted sales/purchase में बदलाव नहीं हुआ है।");
   });
 
+  $("invoiceRows").addEventListener("click", async event => {
+    const postButton = event.target.closest("[data-post-invoice]");
+    const printButton = event.target.closest("[data-print-invoice]");
+    if (postButton) await postInvoice(postButton.dataset.postInvoice, postButton);
+    if (printButton) await printInvoice(printButton.dataset.printInvoice);
+  });
   $("partySearch").addEventListener("input", renderParties);
   $("productSearch").addEventListener("input", renderProducts);
   $("partyRows").addEventListener("click", async (event) => {
