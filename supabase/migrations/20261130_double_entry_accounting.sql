@@ -394,6 +394,13 @@ begin
     group by a.id,a.account_code,a.account_name,a.account_type
   ) x;
 
+  if abs(v_profit)>0.005 then
+    v_bs := v_bs || jsonb_build_array(jsonb_build_object(
+      'account_code','3900','account_name','Current Period Profit',
+      'account_type','equity','amount',round(v_profit,2)
+    ));
+  end if;
+
   return jsonb_build_object(
     'trial_balance',v_tb,
     'profit_and_loss',v_pnl,
