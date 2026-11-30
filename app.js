@@ -61,6 +61,10 @@
     if (error) throw error;
     partiesCache = data || [];
     renderParties();
+    const selectedLedger = $("ledgerParty").value;
+    $("ledgerParty").innerHTML = '<option value="">Party चुनें</option>' + partiesCache.map(p => '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>').join("");
+    if (partiesCache.some(p => p.id === selectedLedger)) $("ledgerParty").value = selectedLedger;
+    $("transactionType").dispatchEvent(new Event("change"));
   }
   function renderParties() {
     const q = $("partySearch").value.trim().toLowerCase();
