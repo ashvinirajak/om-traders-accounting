@@ -140,23 +140,36 @@
       .select("*,parties(name,address,gstin,phone),invoice_items(quantity,rate,gst_percent,amount,description,products(name,hsn_code,unit))")
       .eq("id", id).eq("owner_id", currentUser.id).eq("status", "posted").single();
     if (error) { win.close(); alert("Invoice load नहीं हुआ: " + error.message); return; }
-    const { data: biz } = await client.from("businesses")
-      .select("business_name,address,phone,gstin").eq("owner_id", currentUser.id).maybeSingle();
-    const party = inv.parties || {};
-    const rows = (inv.invoice_items || []).map((item, i) => {
-      const taxable = Number(item.amount || 0);
-      const tax = Math.round(taxable * Number(item.gst_percent || 0)) / 100;
-      return `<tr><td>${i+1}</td><td>${escapeHtml(item.description || item.products?.name || "")}</td><td>${escapeHtml(item.products?.hsn_code || "—")}</td><td>${Number(item.quantity).toLocaleString("en-IN")} ${escapeHtml(item.products?.unit || "")}</td><td>₹${Number(item.rate).toFixed(2)}</td><td>${Number(item.gst_percent).toFixed(2)}%</td><td>₹${taxable.toFixed(2)}</td><td>₹${tax.toFixed(2)}</td><td>₹${(taxable+tax).toFixed(2)}</td></tr>`;
+    const { data: biz } = await client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", currentUser.id).maybeSingle();
+    const party = inv.parties || {}, businessName = biz?.business_name || "OM TRADERS";
+    const taxableTotal = Number(inv.subtotal || 0), gstTotal = Number(inv.tax_amount || 0);
+    const discount = Number(inv.discount || 0), grandTotal = Number(inv.total_amount || 0);
+    const adjustment = Math.round((grandTotal-taxableTotal-gstTotal+discount)*100)/100;
+    const rows = (inv.invoice_items || []).map((item,i) => {
+      const taxable=Number(item.amount||0), rate=Number(item.gst_percent||0);
+      const halfTax=(Math.round(taxable*rate)/100)/2;
+      return '<tr><td class="c">'+(i+1)+'</td><td><b>'+escapeHtml(item.description||item.products?.name||'')+'</b></td><td class="c">'+escapeHtml(item.products?.hsn_code||'—')+'</td><td class="n">'+Number(item.quantity).toLocaleString('en-IN')+'<small>'+escapeHtml(item.products?.unit||'')+'</small></td><td class="n">'+Number(item.rate).toFixed(2)+'</td><td class="c">'+(rate/2).toFixed(2)+'%</td><td class="n">'+halfTax.toFixed(2)+'</td><td class="c">'+(rate/2).toFixed(2)+'%</td><td class="n">'+halfTax.toFixed(2)+'</td><td class="n">'+(taxable+halfTax*2).toFixed(2)+'</td></tr>';
     }).join("");
-    const title = inv.invoice_type === "sale" ? "TAX INVOICE" : "PURCHASE BILL";
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title} ${escapeHtml(inv.invoice_no)}</title><style>
-      body{font:14px Arial,sans-serif;color:#172033;margin:28px}h1,h2,p{margin:5px 0}.head{display:flex;justify-content:space-between;border-bottom:2px solid #222;padding-bottom:14px}.meta{display:flex;justify-content:space-between;margin:20px 0}.box{width:48%}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #999;padding:8px;text-align:left;font-size:12px}th{background:#f0f2f6}.totals{margin:18px 0 0 auto;width:280px}.totals div{display:flex;justify-content:space-between;padding:5px;border-bottom:1px solid #ddd}.sign{margin-top:65px;display:flex;justify-content:space-between}@media print{button{display:none}body{margin:12mm}}</style></head><body>
-      <div class="head"><div><h1>${escapeHtml(biz?.business_name || "OM TRADERS")}</h1><p>${escapeHtml(biz?.address || "")}</p><p>Phone: ${escapeHtml(biz?.phone || "—")} | GSTIN: ${escapeHtml(biz?.gstin || "—")}</p></div><div><h2>${title}</h2><p><b>No:</b> ${escapeHtml(inv.invoice_no)}</p><p><b>Date:</b> ${escapeHtml(inv.invoice_date)}</p><p><b>Status:</b> POSTED</p></div></div>
-      <div class="meta"><div class="box"><b>${inv.invoice_type === "sale" ? "Bill To" : "Supplier"}</b><h3>${escapeHtml(party.name || "")}</h3><p>${escapeHtml(party.address || "")}</p><p>GSTIN: ${escapeHtml(party.gstin || "—")}</p><p>Phone: ${escapeHtml(party.phone || "—")}</p></div></div>
-      <table><thead><tr><th>#</th><th>Product</th><th>HSN</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>GST Amt</th><th>Line Total</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="totals"><div><span>Taxable Amount</span><b>₹${Number(inv.subtotal).toFixed(2)}</b></div><div><span>GST Amount</span><b>₹${Number(inv.tax_amount).toFixed(2)}</b></div><div><span>Discount</span><b>₹${Number(inv.discount).toFixed(2)}</b></div><div><span>Grand Total</span><b>₹${Number(inv.total_amount).toFixed(2)}</b></div></div>
-      <div class="sign"><span>Customer Signature</span><span>For ${escapeHtml(biz?.business_name || "OM TRADERS")}<br><br>Authorized Signatory</span></div><script>window.onload=()=>window.print();<\/script></body></html>`);
-    win.document.close();
+    const title=inv.invoice_type==="sale"?"TAX INVOICE":"PURCHASE BILL";
+    const html='<!doctype html><html><head><meta charset="utf-8"><title>'+title+' '+escapeHtml(inv.invoice_no)+'</title><style>'+
+      '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#171717;margin:0}.sheet{border:1px solid #888;min-height:270mm}'+
+      '.top{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #777;min-height:86px}.brand{padding:12px}.brand h1{font-size:20px;margin:0 0 5px}.brand p{margin:3px 0;line-height:1.2}'+
+      '.title{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:12px 16px}.title h2{font-size:25px;font-weight:400;margin:0 0 10px}'+
+      '.meta{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #888}.meta>div{padding:8px 12px}.meta>div+div{border-left:1px solid #888}.mr{display:grid;grid-template-columns:105px 10px 1fr;margin:4px 0}'+
+      '.label{background:#e9eaec;padding:6px 10px;font-weight:bold;border-bottom:1px solid #aaa}.bill{padding:10px 12px;min-height:75px;border-bottom:1px solid #888}.bill p{margin:3px 0}'+
+      'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 5px;font-size:10px}th{background:#f0f1f3;text-align:center}.c{text-align:center}.n{text-align:right;white-space:nowrap}small{display:block}'+
+      '.bottom{display:grid;grid-template-columns:55% 45%;min-height:145px}.notes{padding:12px;border-right:1px solid #999}.totals{padding:8px 12px}.tr{display:flex;justify-content:space-between;padding:4px 0;gap:10px}.grand{font-size:13px;border-top:1px solid #aaa;padding-top:7px}.balance{border-top:1px solid #aaa;padding-top:7px;font-size:13px}.words{font-weight:bold;font-style:italic;margin:8px 0}.sign{border-top:1px solid #999;min-height:75px;display:flex;justify-content:flex-end;padding:10px 16px;text-align:center}.sign div{width:42%;align-self:flex-end}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}'+
+      '</style></head><body><div class="sheet"><div class="top"><div class="brand"><h1>'+escapeHtml(businessName)+'</h1><p>'+escapeHtml(biz?.address||'')+'</p><p>GSTIN: '+escapeHtml(biz?.gstin||'—')+'</p><p>'+escapeHtml(biz?.phone||'')+'</p></div>'+
+      '<div class="title"><h2>'+title+'</h2><b># : '+escapeHtml(inv.invoice_no)+'</b></div></div><div class="meta"><div><div class="mr"><span>Invoice Date</span><b>:</b><strong>'+escapeHtml(inv.invoice_date||'')+'</strong></div><div class="mr"><span>Terms</span><b>:</b><strong>Due on Receipt</strong></div><div class="mr"><span>Due Date</span><b>:</b><strong>'+escapeHtml(inv.due_date||inv.invoice_date||'')+'</strong></div></div>'+
+      '<div><div class="mr"><span>Place Of Supply</span><b>:</b><strong>'+escapeHtml(party.address||'—')+'</strong></div></div></div><div class="label">'+(inv.invoice_type==="sale"?"Bill To":"Supplier")+'</div>'+
+      '<div class="bill"><b>'+escapeHtml(party.name||'')+'</b><p>'+escapeHtml(party.address||'')+'</p><p>GSTIN: '+escapeHtml(party.gstin||'—')+'</p><p>'+escapeHtml(party.phone||'')+'</p></div>'+
+      '<table><thead><tr><th rowspan="2">#</th><th rowspan="2">Item &amp; Description</th><th rowspan="2">HSN/SAC</th><th rowspan="2">Qty</th><th rowspan="2">Rate</th><th colspan="2">CGST</th><th colspan="2">SGST</th><th rowspan="2">Amount</th></tr><tr><th>%</th><th>Amt</th><th>%</th><th>Amt</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div class="bottom"><div class="notes"><b>Total In Words</b><p class="words">Indian Rupee '+grandTotal.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})+' Only</p><b>Notes</b><p>Thanks for your business.</p></div><div class="totals">'+
+      '<div class="tr"><span>Sub Total</span><b>'+taxableTotal.toFixed(2)+'</b></div><div class="tr"><span>CGST</span><b>'+(gstTotal/2).toFixed(2)+'</b></div><div class="tr"><span>SGST</span><b>'+(gstTotal/2).toFixed(2)+'</b></div>'+
+      (discount?'<div class="tr"><span>Discount</span><b>(-) '+discount.toFixed(2)+'</b></div>':'')+(adjustment?'<div class="tr"><span>Adjustment</span><b>'+adjustment.toFixed(2)+'</b></div>':'')+
+      '<div class="tr grand"><b>Total</b><strong>₹'+grandTotal.toFixed(2)+'</strong></div><div class="tr"><span>Payment Made</span><b>0.00</b></div><div class="tr balance"><b>Balance Due</b><strong>₹'+grandTotal.toFixed(2)+'</strong></div></div></div>'+
+      '<div class="sign"><div>For '+escapeHtml(businessName)+'<br><br><br><b>Authorized Signature</b></div></div></div><script>window.onload=()=>window.print();<\/script></body></html>';
+    win.document.write(html); win.document.close();
   }
 
   async function loadTransactions() {
