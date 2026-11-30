@@ -126,7 +126,7 @@
       alert("Invoice Post नहीं हुआ: " + error.message);
       return;
     }
-    await Promise.all([loadDashboard(), loadProducts(), loadDraftInvoices()]);
+    await Promise.all([loadDashboard(), loadProducts(), loadDraftInvoices(), loadTransactions()]);
     alert("Invoice " + (data?.invoice_no || "") + " सफलतापूर्वक Posted हो गया। Stock भी अपडेट हो गया है।");
   }
   async function printInvoice(id) {
@@ -154,6 +154,22 @@
       <div class="sign"><span>Customer Signature</span><span>For ${escapeHtml(biz?.business_name || "OM TRADERS")}<br><br>Authorized Signatory</span></div><script>window.onload=()=>window.print();<\/script></body></html>`);
     win.document.close();
   }
+
+  async function loadTransactions() {
+    const [tx, inv] = await Promise.all([
+      client.from("transactions").select("id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
+        .eq("owner_id",currentUser.id).order("transaction_date",{ascending:false}).limit(100),
+      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id",currentUser.id).eq("status","posted")
+    ]);
+    if(tx.error) throw tx.error; if(inv.error) throw inv.error;
+    const map=new Map();
+    for(const p of partiesCache) map.set(p.id,{name:p.name,sales:0,purchases:0,receipts:0,payments:0});
+    for(const i of inv.data||[]){const b=map.get(i.party_id)||{name:"",sales:0,purchases:0,receipts:0,payments:0};b[i.invoice_type==="sale"?"sales":"purchases"]+=Number(i.total_amount||0);map.set(i.party_id,b);}
+    for(const t of tx.data||[]){const b=map.get(t.party_id)||{name:t.parties?.name||"",sales:0,purchases:0,receipts:0,payments:0};b[t.transaction_type==="receipt"?"receipts":"payments"]+=Number(t.amount||0);map.set(t.party_id,b);}
+    $("outstandingRows").innerHTML=[...map.values()].map(b=>{const due=b.sales-b.receipts,pay=b.purchases-b.payments;return `<tr><td><strong>${escapeHtml(b.name)}</strong></td><td>${money(due)}</td><td>${money(pay)}</td><td><strong>${money(due-pay)}</strong></td></tr>`;}).join("")||'<tr><td colspan="4">कोई रिकॉर्ड नहीं।</td></tr>';
+    $("transactionRows").innerHTML=(tx.data||[]).map(t=>`<tr><td>${escapeHtml(t.transaction_date)}</td><td>${t.transaction_type==="receipt"?"Receipt":"Payment"}</td><td>${escapeHtml(t.parties?.name||"—")}</td><td>${money(t.amount)}</td><td>${escapeHtml(t.payment_mode||"—")}</td><td>${escapeHtml(t.reference_no||"—")}</td></tr>`).join("")||'<tr><td colspan="6">अभी कोई Payment / Receipt नहीं है।</td></tr>';
+  }
+
   async function refreshMasters() {
     await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
     await loadInvoiceOptions();
@@ -182,7 +198,7 @@
     if (data.session?.user) {
       currentUser = data.session.user;
       showApp();
-      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); await loadDraftInvoices(); }
+      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); await loadDraftInvoices(); await loadTransactions(); }
       catch (e) { setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true); }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
@@ -190,7 +206,7 @@
       if (!currentUser) showLogin();
       else {
         showApp();
-        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); await loadDraftInvoices(); }).catch(e =>
+        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); await loadDraftInvoices(); await loadTransactions(); }).catch(e =>
           setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true)), 0);
       }
     });
@@ -298,6 +314,10 @@
     if (postButton) await postInvoice(postButton.dataset.postInvoice, postButton);
     if (printButton) await printInvoice(printButton.dataset.printInvoice);
   });
+
+  $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
+  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");await loadTransactions();});
+
   $("partySearch").addEventListener("input", renderParties);
   $("productSearch").addEventListener("input", renderProducts);
   $("partyRows").addEventListener("click", async (event) => {
