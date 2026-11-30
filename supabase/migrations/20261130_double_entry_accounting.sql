@@ -62,7 +62,7 @@ returns void
 language sql
 security definer
 set search_path = public
-as $
+as $seed$
   insert into public.accounts(owner_id,account_code,account_name,account_type)
   values
     (p_owner_id,'1000','Cash','asset'),
@@ -78,19 +78,19 @@ as $
     (p_owner_id,'6000','Operating Expenses','expense'),
     (p_owner_id,'7000','Other Income','income')
   on conflict(owner_id,account_code) do nothing;
-$;
+$seed$;
 
 create or replace function public.om_seed_chart_on_business()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $seed_trigger$
 begin
   perform public.seed_om_chart(new.owner_id);
   return new;
 end;
-$;
+$seed_trigger$;
 
 drop trigger if exists om_seed_chart_after_business_insert on public.businesses;
 create trigger om_seed_chart_after_business_insert
