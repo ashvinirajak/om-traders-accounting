@@ -88,6 +88,7 @@
     if (result.error) throw result.error;
     productsCache = result.data || [];
     renderProducts();
+    document.querySelectorAll(".line-product").forEach(select => { const current=select.value; select.innerHTML='<option value="">Product चुनें</option>'+productsCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join(""); select.value=current; });
   }
   function renderProducts() {
     const q = $("productSearch").value.trim().toLowerCase();
@@ -100,11 +101,10 @@
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
   async function loadInvoiceOptions() {
-    const party = $("invoiceParty"), product = $("invoiceProduct");
+    const party = $("invoiceParty");
     const type = $("invoiceType").value;
     const eligible = partiesCache.filter(p => type === "sale" ? ["customer","both"].includes(p.party_type) : ["supplier","both"].includes(p.party_type));
     party.innerHTML = '<option value="">Party चुनें</option>' + eligible.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
-    product.innerHTML = '<option value="">Product चुनें</option>' + productsCache.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
   }
   async function loadDraftInvoices() {
     const { data, error } = await client.from("invoices")
