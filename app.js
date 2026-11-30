@@ -5,17 +5,24 @@
     !config.supabaseAnonKey.includes("PASTE_YOUR");
   let client = null;
   let currentUser = null;
+  let partiesCache = [];
+  let productsCache = [];
 
   const money = (value) => new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 2
   }).format(Number(value || 0));
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const setMessage = (id, message, error = false) => {
+    $(id).textContent = message;
+    $(id).classList.toggle("error", error);
+  };
 
   function showLogin(message = "") {
     $("loginView").classList.remove("hidden");
     $("appView").classList.add("hidden");
     $("loginMessage").textContent = message;
   }
-
   function showApp() {
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
@@ -30,11 +37,7 @@
       client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", currentUser.id).in("party_type", ["customer", "both"]),
       client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", currentUser.id)
     ]);
-
-    for (const result of [business, sales, purchases, customers, products]) {
-      if (result.error) throw result.error;
-    }
-
+    for (const result of [business, sales, purchases, customers, products]) if (result.error) throw result.error;
     const profile = business.data;
     $("businessTitle").textContent = profile?.business_name || "OM TRADERS";
     $("businessName").value = profile?.business_name || "OM TRADERS";
@@ -46,41 +49,70 @@
     $("purchaseTotal").textContent = money((purchases.data || []).reduce((sum, row) => sum + Number(row.total_amount || 0), 0));
     $("customerCount").textContent = customers.count || 0;
     $("productCount").textContent = products.count || 0;
-
-    const { data: member, error: memberError } = await client
-      .from("business_members").select("role").eq("owner_id", currentUser.id)
-      .eq("user_id", currentUser.id).maybeSingle();
+    const { data: member, error: memberError } = await client.from("business_members")
+      .select("role").eq("owner_id", currentUser.id).eq("user_id", currentUser.id).maybeSingle();
     if (!memberError && member?.role) $("roleTag").textContent = member.role === "admin" ? "Admin" : "Employee";
   }
 
+  async function loadParties() {
+    const { data, error } = await client.from("parties")
+      .select("id,name,party_type,phone,opening_balance").eq("owner_id", currentUser.id)
+      .order("name", { ascending: true });
+    if (error) throw error;
+    partiesCache = data || [];
+    renderParties();
+  }
+  function renderParties() {
+    const q = $("partySearch").value.trim().toLowerCase();
+    const rows = partiesCache.filter(p => [p.name,p.phone,p.party_type].some(v => String(v || "").toLowerCase().includes(q)));
+    $("partyRows").innerHTML = rows.length ? rows.map(p => `<tr>
+      <td><strong>${escapeHtml(p.name)}</strong></td><td>${escapeHtml(p.party_type)}</td>
+      <td>${escapeHtml(p.phone || "—")}</td><td>${money(p.opening_balance)}</td>
+      <td><button class="table-action danger" data-delete-party="${p.id}" aria-label="Delete party">Delete</button></td></tr>`).join("")
+      : '<tr><td colspan="5">कोई Party नहीं मिली।</td></tr>';
+    $("partyListMessage").textContent = `${partiesCache.length} parties saved`;
+  }
+  async function loadProducts() {
+    const { data, error } = await client.from("products")
+      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,gst_percent")
+      .eq("owner_id", currentUser.id).order("name", { ascending: true });
+    if (error) throw error;
+    productsCache = data || [];
+    renderProducts();
+  }
+  function renderProducts() {
+    const q = $("productSearch").value.trim().toLowerCase();
+    const rows = productsCache.filter(p => [p.name,p.sku,p.unit].some(v => String(v || "").toLowerCase().includes(q)));
+    $("productRows").innerHTML = rows.length ? rows.map(p => `<tr>
+      <td><strong>${escapeHtml(p.name)}</strong><small class="cell-sub">${Number(p.gst_percent || 0)}% GST</small></td>
+      <td>${escapeHtml(p.sku || "—")}</td><td>${money(p.sale_rate)}</td>
+      <td>${Number(p.opening_stock || 0).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
+      <td><button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button></td></tr>`).join("")
+      : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
+  }
+  async function refreshMasters() {
+    await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
+  }
+
   async function start() {
-    if (!hasConfig) {
-      showLogin("Supabase publishable/anon key अभी config.js में जोड़नी बाकी है।");
-      return;
-    }
-    if (!window.supabase?.createClient) {
-      showLogin("Supabase library load नहीं हुई। Internet connection जाँचें और refresh करें।");
-      return;
-    }
+    if (!hasConfig) return showLogin("Supabase publishable/anon key अभी config.js में जोड़नी बाकी है।");
+    if (!window.supabase?.createClient) return showLogin("Supabase library load नहीं हुई। Internet connection जाँचें और refresh करें।");
     client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
     const { data, error } = await client.auth.getSession();
     if (error) return showLogin(error.message);
     if (data.session?.user) {
       currentUser = data.session.user;
       showApp();
-      try { await loadDashboard(); }
-      catch (e) { $("businessMessage").textContent = e.message || "Dashboard load नहीं हो पाया।"; }
-    } else {
-      showLogin();
-    }
+      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); }
+      catch (e) { setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true); }
+    } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
       if (!currentUser) showLogin();
       else {
         showApp();
-        setTimeout(() => loadDashboard().catch(e => {
-          $("businessMessage").textContent = e.message || "Dashboard load नहीं हो पाया।";
-        }), 0);
+        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).catch(e =>
+          setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true)), 0);
       }
     });
   }
@@ -88,34 +120,71 @@
   $("loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!hasConfig) return showLogin("पहले config.js में Supabase publishable/anon key जोड़ें।");
-    $("loginMessage").textContent = "Login हो रहा है…";
-    const { error } = await client.auth.signInWithPassword({
-      email: $("email").value.trim(), password: $("password").value
-    });
-    if (error) $("loginMessage").textContent = error.message;
+    setMessage("loginMessage", "Login हो रहा है…");
+    const { error } = await client.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    if (error) setMessage("loginMessage", error.message, true);
   });
-
-  $("logoutButton").addEventListener("click", async () => {
-    if (client) await client.auth.signOut();
-  });
+  $("logoutButton").addEventListener("click", async () => { if (client) await client.auth.signOut(); });
 
   $("businessForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    $("businessMessage").textContent = "Saving…";
-    const payload = {
-      owner_id: currentUser.id,
-      business_name: $("businessName").value.trim(),
-      phone: $("businessPhone").value.trim() || null,
-      gstin: $("businessGstin").value.trim().toUpperCase() || null,
-      address: $("businessAddress").value.trim() || null
-    };
+    setMessage("businessMessage", "Saving…");
+    const payload = { owner_id: currentUser.id, business_name: $("businessName").value.trim(),
+      phone: $("businessPhone").value.trim() || null, gstin: $("businessGstin").value.trim().toUpperCase() || null,
+      address: $("businessAddress").value.trim() || null };
     const { error } = await client.from("businesses").upsert(payload, { onConflict: "owner_id" });
-    if (error) {
-      $("businessMessage").textContent = error.message;
-      return;
-    }
-    $("businessMessage").textContent = "Business profile saved.";
+    if (error) return setMessage("businessMessage", error.message, true);
+    setMessage("businessMessage", "Business profile saved.");
     await loadDashboard();
+  });
+
+  $("partyForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser) return;
+    setMessage("partyMessage", "Saving…");
+    const payload = { owner_id: currentUser.id, name: $("partyName").value.trim(),
+      party_type: $("partyType").value, phone: $("partyPhone").value.trim() || null,
+      gstin: $("partyGstin").value.trim().toUpperCase() || null,
+      address: $("partyAddress").value.trim() || null, opening_balance: Number($("partyOpening").value || 0) };
+    const { error } = await client.from("parties").insert(payload);
+    if (error) return setMessage("partyMessage", error.message, true);
+    $("partyForm").reset(); $("partyOpening").value = "0";
+    setMessage("partyMessage", "Party सफलतापूर्वक सेव हो गई।");
+    try { await refreshMasters(); } catch (e) { setMessage("partyMessage", e.message, true); }
+  });
+
+  $("productForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser) return;
+    setMessage("productMessage", "Saving…");
+    const payload = { owner_id: currentUser.id, name: $("productName").value.trim(),
+      sku: $("productSku").value.trim() || null, unit: $("productUnit").value.trim() || "Pcs",
+      hsn_code: $("productHsn").value.trim() || null, gst_percent: Number($("productGst").value || 0),
+      purchase_rate: Number($("productPurchase").value || 0), sale_rate: Number($("productSale").value || 0),
+      opening_stock: Number($("productStock").value || 0) };
+    const { error } = await client.from("products").insert(payload);
+    if (error) return setMessage("productMessage", error.message, true);
+    $("productForm").reset(); $("productUnit").value = "Pcs"; $("productGst").value = "0";
+    $("productPurchase").value = "0"; $("productSale").value = "0"; $("productStock").value = "0";
+    setMessage("productMessage", "Product सफलतापूर्वक सेव हो गया।");
+    try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
+  });
+
+  $("partySearch").addEventListener("input", renderParties);
+  $("productSearch").addEventListener("input", renderProducts);
+  $("partyRows").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete-party]");
+    if (!button || !confirm("इस Party को हटाएँ?")) return;
+    const { error } = await client.from("parties").delete().eq("id", button.dataset.deleteParty).eq("owner_id", currentUser.id);
+    if (error) return setMessage("partyListMessage", error.message, true);
+    try { await refreshMasters(); } catch (e) { setMessage("partyListMessage", e.message, true); }
+  });
+  $("productRows").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete-product]");
+    if (!button || !confirm("इस Product को हटाएँ?")) return;
+    const { error } = await client.from("products").delete().eq("id", button.dataset.deleteProduct).eq("owner_id", currentUser.id);
+    if (error) return setMessage("productMessage", error.message, true);
+    try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
   start();
