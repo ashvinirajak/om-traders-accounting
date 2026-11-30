@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>OM TRADERS | Online Accounting</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <section id="loginView" class="auth-card">
+      <div class="brand-mark">OM</div>
+      <p class="eyebrow">OM TRADERS</p>
+      <h1>Online Accounting</h1>
+      <p class="muted">अपने बिज़नेस का हिसाब एक ही जगह संभालें।</p>
+      <form id="loginForm">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="आपका ईमेल" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="पासवर्ड" required>
+        <button type="submit" class="primary">Login</button>
+      </form>
+      <p id="loginMessage" class="message" role="status"></p>
+      <p class="hint">Admin account Supabase Authentication में बनाया गया है।</p>
+    </section>
+
+    <section id="appView" class="app-view hidden">
+      <header class="topbar">
+        <div class="brand-lockup"><div class="brand-mark small">OM</div><div><strong>OM TRADERS</strong><small>Online Accounting</small></div></div>
+        <button id="logoutButton" class="secondary">Logout</button>
+      </header>
+      <section class="welcome">
+        <div><p class="eyebrow">BUSINESS OVERVIEW</p><h1 id="businessTitle">OM TRADERS</h1><p id="userEmail" class="muted"></p></div>
+        <span id="roleTag" class="role-tag">Admin</span>
+      </section>
+      <section id="setupNotice" class="notice hidden">
+        <h2>Business profile पूरा करें</h2>
+        <p>पहली बार उपयोग करने से पहले अपने बिज़नेस की जानकारी सेव करें।</p>
+        <form id="businessForm" class="business-form">
+          <div><label for="businessName">Business name</label><input id="businessName" required value="OM TRADERS"></div>
+          <div><label for="businessPhone">Phone</label><input id="businessPhone" inputmode="tel" placeholder="मोबाइल नंबर"></div>
+          <div><label for="businessGstin">GSTIN</label><input id="businessGstin" maxlength="15" placeholder="GSTIN (यदि लागू हो)"></div>
+          <div class="wide"><label for="businessAddress">Address</label><textarea id="businessAddress" rows="2" placeholder="बिज़नेस का पता"></textarea></div>
+          <div class="wide"><button class="primary" type="submit">Save Business Profile</button></div>
+        </form>
+        <p id="businessMessage" class="message" role="status"></p>
+      </section>
+      <section class="stats-grid">
+        <article class="stat-card"><span>Sales</span><strong id="salesTotal">₹0.00</strong><small>Posted sales invoices</small></article>
+        <article class="stat-card"><span>Purchases</span><strong id="purchaseTotal">₹0.00</strong><small>Posted purchase invoices</small></article>
+        <article class="stat-card"><span>Customers</span><strong id="customerCount">0</strong><small>Customer accounts</small></article>
+        <article class="stat-card"><span>Products</span><strong id="productCount">0</strong><small>Items in stock register</small></article>
+      </section>
+      <section class="module-section">
+        <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>Accounting Modules</h2></div><span class="muted">अगले चरण में सक्रिय होंगे</span></div>
+        <div class="module-grid">
+          <article class="module-card"><b>🧾</b><h3>Sales & GST Billing</h3><p>Sales invoice और print-ready bill</p><span>Coming next</span></article>
+          <article class="module-card"><b>📥</b><h3>Purchase</h3><p>Purchase entry और supplier bill</p><span>Coming next</span></article>
+          <article class="module-card"><b>📦</b><h3>Stock & Products</h3><p>Item master और stock balance</p><span>Coming next</span></article>
+          <article class="module-card"><b>👥</b><h3>Parties & Ledger</h3><p>Customer, supplier और ledger</p><span>Coming next</span></article>
+          <article class="module-card"><b>💳</b><h3>Payment / Receipt</h3><p>लेन-देन और outstanding</p><span>Coming next</span></article>
+          <article class="module-card"><b>📊</b><h3>Reports</h3><p>Dashboard और business reports</p><span>Coming next</span></article>
+        </div>
+      </section>
+      <footer>OM TRADERS • Secure business workspace</footer>
+    </section>
+  </main>
+</body>
+</html>
