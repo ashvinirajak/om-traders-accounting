@@ -161,6 +161,15 @@
         </article>
       </section>
 
+      <section class="workspace">
+        <div class="section-heading"><div><p class="eyebrow">REPORTS</p><h2>Day Book / दैनिक लेखा</h2></div><span class="muted">Date-wise business transactions</span></div>
+        <article class="panel">
+          <div class="form-row"><div><label for="reportFrom">From Date</label><input id="reportFrom" type="date"></div><div><label for="reportTo">To Date</label><input id="reportTo" type="date"></div><div class="ledger-actions"><button id="runDayBook" class="primary" type="button">रिपोर्ट देखें</button><button id="dayBookExport" class="secondary" type="button">Export CSV</button></div></div>
+          <div class="stats-grid"><article class="stat-card"><span>Sales</span><strong id="reportSales">₹0.00</strong></article><article class="stat-card"><span>Purchase</span><strong id="reportPurchase">₹0.00</strong></article><article class="stat-card"><span>Receipt</span><strong id="reportReceipt">₹0.00</strong></article><article class="stat-card"><span>Payment</span><strong id="reportPayment">₹0.00</strong></article></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Party</th><th>Amount ₹</th><th>Mode</th></tr></thead><tbody id="dayBookRows"><tr><td colspan="6">रिपोर्ट देखने के लिए तारीख चुनें।</td></tr></tbody></table></div>
+          <p class="hint">यह रिपोर्ट Posted invoices और सेव किए गए Receipt/Payment पर आधारित है।</p>
+        </article>
+      </section>
       <section class="module-section">
         <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>अन्य Accounting Modules</h2></div><span class="muted">अगले चरण में</span></div>
         <div class="module-grid">
