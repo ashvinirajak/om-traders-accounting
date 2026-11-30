@@ -94,7 +94,7 @@
           <article class="panel">
             <div class="panel-heading"><h3>Stock Register</h3><input id="productSearch" class="search" type="search" placeholder="Product खोजें…"></div>
             <div class="table-wrap"><table><thead><tr><th>Product</th><th>Code</th><th>Rate ₹</th><th>Opening Stock</th><th></th></tr></thead><tbody id="productRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
-            <p class="hint">अभी यहाँ opening stock दिखेगा। Purchase/Sales से stock movement अगली सुविधा में जुड़ेगा।</p>
+            <p class="hint">यहाँ live stock दिखेगा। Purchase Post करने पर stock बढ़ेगा और Sales Post करने पर घटेगा।</p>
           </article>
         </div>
       </section>
@@ -120,12 +120,12 @@
             <div class="invoice-total"><span>Taxable: <strong id="invoiceSubtotal">₹0.00</strong></span><span>GST: <strong id="invoiceTax">₹0.00</strong></span><span>Total: <strong id="invoiceGrandTotal">₹0.00</strong></span></div>
             <button class="primary" type="submit">Save Draft Invoice</button>
             <p id="invoiceMessage" class="message" role="status"></p>
-            <p class="hint">अभी invoice Draft रहेगा। Posted billing, stock movement और GST print format अगले validation चरण में जुड़ेंगे।</p>
+            <p class="hint">Draft सेव करने के बाद Recent Invoices से Post करें। Posting के समय stock validation होगा; Posted invoice से print निकलेगा।</p>
           </form>
         </article>
         <article class="panel">
-          <div class="panel-heading"><h3>Recent Draft Invoices</h3><span class="hint">केवल Draft entries</span></div>
-          <div class="table-wrap"><table><thead><tr><th>Invoice No.</th><th>Type</th><th>Date</th><th>Party</th><th>Total ₹</th><th>Status</th></tr></thead><tbody id="invoiceRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
+          <div class="panel-heading"><h3>Recent Invoices</h3><span class="hint">Draft को Post करें; Posted को Print करें</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Invoice No.</th><th>Type</th><th>Date</th><th>Party</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="invoiceRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div>
         </article>
       </section>
       <section class="module-section">
