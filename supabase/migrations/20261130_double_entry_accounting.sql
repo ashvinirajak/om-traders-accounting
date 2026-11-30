@@ -56,6 +56,47 @@ using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 
 grant select on public.accounts, public.journal_entries, public.journal_entry_lines to authenticated;
 
+-- Reusable chart seeder for existing and future businesses.
+create or replace function public.seed_om_chart(p_owner_id uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $
+  insert into public.accounts(owner_id,account_code,account_name,account_type)
+  values
+    (p_owner_id,'1000','Cash','asset'),
+    (p_owner_id,'1010','Bank','asset'),
+    (p_owner_id,'1100','Accounts Receivable','asset'),
+    (p_owner_id,'1200','Inventory','asset'),
+    (p_owner_id,'1300','Input GST','asset'),
+    (p_owner_id,'2000','Accounts Payable','liability'),
+    (p_owner_id,'2100','Output GST','liability'),
+    (p_owner_id,'3000','Owner Capital','equity'),
+    (p_owner_id,'4000','Sales','income'),
+    (p_owner_id,'5000','Cost of Goods Sold','expense'),
+    (p_owner_id,'6000','Operating Expenses','expense'),
+    (p_owner_id,'7000','Other Income','income')
+  on conflict(owner_id,account_code) do nothing;
+$;
+
+create or replace function public.om_seed_chart_on_business()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  perform public.seed_om_chart(new.owner_id);
+  return new;
+end;
+$;
+
+drop trigger if exists om_seed_chart_after_business_insert on public.businesses;
+create trigger om_seed_chart_after_business_insert
+after insert on public.businesses
+for each row execute function public.om_seed_chart_on_business();
+
 -- Seed the minimum chart of accounts for every existing tenant.
 insert into public.accounts(owner_id, account_code, account_name, account_type)
 select owners.owner_id, seed.code, seed.name, seed.kind
@@ -131,7 +172,17 @@ begin
     end if;
     -- Cost is estimated from the product's current purchase_rate at posting time.
     for v_line in
-      select ii.quantity, coalesce(p.purchase_rate,0) as cost_rate
+      select ii.quantity,
+        coalesce(
+          (select sum(pi.quantity*pi.rate)/nullif(sum(pi.quantity),0)
+           from public.invoice_items pi
+           join public.invoices pinv on pinv.id=pi.invoice_id
+           where pi.product_id=ii.product_id and pinv.owner_id=v_inv.owner_id
+             and pinv.invoice_type='purchase' and pinv.status='posted'
+             and (pinv.invoice_date < v_inv.invoice_date or
+                  (pinv.invoice_date = v_inv.invoice_date and pinv.created_at <= v_inv.created_at))),
+          p.purchase_rate,0
+        ) as cost_rate
       from public.invoice_items ii join public.products p on p.id=ii.product_id
       where ii.invoice_id=v_inv.id
     loop
@@ -271,6 +322,8 @@ begin
   end loop;
 end $$;
 
+revoke all on function public.seed_om_chart(uuid) from public;
+revoke all on function public.om_seed_chart_on_business() from public;
 revoke all on function public.write_om_invoice_journal(uuid) from public;
 revoke all on function public.write_om_transaction_journal(uuid) from public;
 revoke all on function public.om_invoice_posted_journal_trigger() from public;
