@@ -73,11 +73,16 @@
     $("partyListMessage").textContent = `${partiesCache.length} parties saved`;
   }
   async function loadProducts() {
-    const { data, error } = await client.from("products")
+    let result = await client.from("products")
       .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
       .eq("owner_id", currentUser.id).order("name", { ascending: true });
-    if (error) throw error;
-    productsCache = data || [];
+    if (result.error && String(result.error.message || "").includes("current_stock")) {
+      result = await client.from("products")
+        .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,gst_percent")
+        .eq("owner_id", currentUser.id).order("name", { ascending: true });
+    }
+    if (result.error) throw result.error;
+    productsCache = result.data || [];
     renderProducts();
   }
   function renderProducts() {
