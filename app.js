@@ -131,6 +131,7 @@
       return;
     }
     await Promise.all([loadDashboard(), loadProducts(), loadDraftInvoices(), loadTransactions()]);
+    await refreshAccountingReportsSafely();
     alert("Invoice " + (data?.invoice_no || "") + " सफलतापूर्वक Posted हो गया। Stock भी अपडेट हो गया है।");
   }
   async function printInvoice(id) {
@@ -229,6 +230,14 @@
     $("profitLossRows").innerHTML=pnl.length?pnl.map(x=>`<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="3">कोई आय/व्यय दर्ज नहीं है।</td></tr>';
     $("balanceSheetRows").innerHTML=bs.length?bs.map(x=>`<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="3">कोई Balance Sheet Entry नहीं है।</td></tr>';
     setMessage("accountingReportsMessage",data?.is_balanced?"रिपोर्ट अपडेट हुई। Trial Balance बराबर है।":"रिपोर्ट अपडेट हुई, लेकिन Trial Balance में अंतर है। कृपया Entries जाँचें।",!data?.is_balanced);
+  }
+
+  async function refreshAccountingReportsSafely() {
+    try {
+      await loadAccountingReports();
+    } catch (e) {
+      setMessage("accountingReportsMessage", "Accounting Reports लोड नहीं हुईं: " + (e.message || "Database error"), true);
+    }
   }
 
   async function loadFinancialOverview() {
@@ -336,7 +345,7 @@
     if (data.session?.user) {
       currentUser = data.session.user;
       showApp();
-      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); }
+      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); await refreshAccountingReportsSafely(); }
       catch (e) { setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true); }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
@@ -344,7 +353,7 @@
       if (!currentUser) showLogin();
       else {
         showApp();
-        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); }).catch(e =>
+        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); await refreshAccountingReportsSafely(); }).catch(e =>
           setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true)), 0);
       }
     });
@@ -428,7 +437,7 @@
   });
 
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
-  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");await loadTransactions();});
+  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");await loadTransactions();await refreshAccountingReportsSafely();});
 
   $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("businessMessage", "Day Book: " + e.message, true)));
   $("refreshFinancialReport").addEventListener("click", () => loadFinancialOverview().catch(e => setMessage("financialReportMessage", e.message, true)));
