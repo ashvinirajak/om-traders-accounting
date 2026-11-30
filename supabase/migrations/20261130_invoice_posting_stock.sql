@@ -25,6 +25,8 @@ where p.current_stock = 0
     select 1 from public.stock_movements sm where sm.product_id = p.id
   );
 
+grant select, insert on public.stock_movements to authenticated;
+
 alter table public.stock_movements enable row level security;
 
 drop policy if exists "stock_movements_owner_all" on public.stock_movements;
