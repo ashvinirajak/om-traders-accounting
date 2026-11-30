@@ -174,6 +174,7 @@
     await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
     await loadInvoiceOptions();
     await loadDraftInvoices();
+    await loadTransactions();
   }
   function invoiceAmounts() {
     const qty = Number($("invoiceQty").value || 0), rate = Number($("invoiceRate").value || 0);
@@ -190,6 +191,7 @@
   async function start() {
     const now = new Date();
     $("invoiceDate").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+    $("transactionDate").value = $("invoiceDate").value;
     if (!hasConfig) return showLogin("Supabase publishable/anon key अभी config.js में जोड़नी बाकी है।");
     if (!window.supabase?.createClient) return showLogin("Supabase library load नहीं हुई। Internet connection जाँचें और refresh करें।");
     client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
