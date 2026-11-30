@@ -157,7 +157,7 @@
 
   async function loadTransactions() {
     const [tx, inv] = await Promise.all([
-      client.from("transactions").select("id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
+      client.from("transactions").select("id,party_id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
         .eq("owner_id",currentUser.id).order("transaction_date",{ascending:false}).limit(100),
       client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id",currentUser.id).eq("status","posted")
     ]);
