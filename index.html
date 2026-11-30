@@ -166,6 +166,20 @@
           <p class="hint">यह रिपोर्ट Posted invoices और सेव किए गए Receipt/Payment पर आधारित है।</p>
         </article>
       </section>
+      <section class="workspace">
+        <div class="section-heading"><div><p class="eyebrow">FINANCIAL OVERVIEW</p><h2>व्यवसाय वित्तीय सारांश</h2></div><span class="muted">Posted records पर आधारित</span></div>
+        <article class="panel">
+          <div class="stats-grid">
+            <article class="stat-card"><span>कुल Posted Sales</span><strong id="finSales">₹0.00</strong></article>
+            <article class="stat-card"><span>कुल Posted Purchase</span><strong id="finPurchases">₹0.00</strong></article>
+            <article class="stat-card"><span>Sales − Purchase</span><strong id="finDifference">₹0.00</strong></article>
+            <article class="stat-card"><span>Net Party Balance</span><strong id="finPartyNet">₹0.00</strong></article>
+          </div>
+          <p id="financialReportNote" class="hint">यह शुरुआती सारांश है, Profit & Loss या Balance Sheet नहीं। वास्तविक वित्तीय विवरण के लिए खर्च, पूँजी, बैंक/कैश, GST देयता, स्टॉक मूल्यांकन और Double-Entry Journal की जरूरत होगी।</p>
+          <button id="refreshFinancialReport" class="secondary" type="button">वित्तीय सारांश Refresh करें</button>
+          <p id="financialReportMessage" class="message" role="status"></p>
+        </article>
+      </section>
       <section class="module-section">
         <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>अन्य Accounting Modules</h2></div><span class="muted">अगले चरण में</span></div>
         <div class="module-grid">
