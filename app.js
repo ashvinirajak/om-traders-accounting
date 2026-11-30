@@ -212,6 +212,48 @@
     window.omLedgerExport=()=>{const lines=[["Date","Reference","Particulars","Debit INR","Credit INR","Balance"],["","Opening Balance",openingDebit?"Debit":"Credit",openingDebit?opening:0,openingDebit?0:opening,opening]];for(const e of rows)lines.push([e.date,e.ref,e.type,e.debit,e.credit,e.balance]);const csv=lines.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="OMT-Ledger-"+(party?.name||"Party").replace(/[^a-z0-9-]/gi,"_")+".csv";link.click();URL.revokeObjectURL(url);};
   }
 
+  async function loadFinancialOverview() {
+    setMessage("financialReportMessage", "वित्तीय सारांश लोड हो रहा है…");
+    const [invoices, transactions] = await Promise.all([
+      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", currentUser.id).eq("status", "posted"),
+      client.from("transactions").select("party_id,transaction_type,amount").eq("owner_id", currentUser.id)
+    ]);
+    if (invoices.error) throw invoices.error;
+    if (transactions.error) throw transactions.error;
+    let sales = 0, purchases = 0;
+    for (const row of invoices.data || []) {
+      if (row.invoice_type === "sale") sales += Number(row.total_amount || 0);
+      else if (row.invoice_type === "purchase") purchases += Number(row.total_amount || 0);
+    }
+    let receivable = 0, payable = 0;
+    const partyIds = new Set((transactions.data || []).map(x => x.party_id));
+    const [parties, allInvoices] = await Promise.all([
+      client.from("parties").select("id,party_type").eq("owner_id", currentUser.id),
+      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id", currentUser.id).eq("status", "posted")
+    ]);
+    if (parties.error) throw parties.error;
+    if (allInvoices.error) throw allInvoices.error;
+    const balances = new Map();
+    for (const p of parties.data || []) balances.set(p.id, {type:p.party_type,sales:0,purchases:0,receipts:0,payments:0});
+    for (const i of allInvoices.data || []) {
+      const b=balances.get(i.party_id); if(!b) continue;
+      if(i.invoice_type==="sale") b.sales+=Number(i.total_amount||0); else b.purchases+=Number(i.total_amount||0);
+    }
+    for (const t of transactions.data || []) {
+      const b=balances.get(t.party_id); if(!b) continue;
+      if(t.transaction_type==="receipt") b.receipts+=Number(t.amount||0); else b.payments+=Number(t.amount||0);
+    }
+    for (const b of balances.values()) {
+      if(["customer","both"].includes(b.type)) receivable += b.sales-b.receipts;
+      if(["supplier","both"].includes(b.type)) payable += b.purchases-b.payments;
+    }
+    $("finSales").textContent=money(sales);
+    $("finPurchases").textContent=money(purchases);
+    $("finDifference").textContent=money(sales-purchases);
+    $("finPartyNet").textContent=money(receivable-payable);
+    setMessage("financialReportMessage", "सारांश अपडेट हो गया। Sales − Purchase को Profit न समझें; इसमें अन्य खर्च, स्टॉक मूल्यांकन और समायोजन शामिल नहीं हैं।");
+  }
+
   async function loadDayBook() {
     const from = $("reportFrom").value, to = $("reportTo").value;
     let iq = client.from("invoices").select("invoice_no,invoice_type,invoice_date,total_amount,parties(name)").eq("owner_id", currentUser.id).eq("status", "posted").order("invoice_date");
@@ -275,7 +317,7 @@
     if (data.session?.user) {
       currentUser = data.session.user;
       showApp();
-      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); }
+      try { await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); }
       catch (e) { setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true); }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
@@ -283,7 +325,7 @@
       if (!currentUser) showLogin();
       else {
         showApp();
-        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); }).catch(e =>
+        setTimeout(() => Promise.all([loadDashboard(),loadParties(),loadProducts()]).then(async () => { await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); }).catch(e =>
           setMessage("businessMessage", e.message || "डेटा लोड नहीं हुआ।", true)), 0);
       }
     });
@@ -370,6 +412,7 @@
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");await loadTransactions();});
 
   $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("businessMessage", "Day Book: " + e.message, true)));
+  $("refreshFinancialReport").addEventListener("click", () => loadFinancialOverview().catch(e => setMessage("financialReportMessage", e.message, true)));
   $("dayBookExport").addEventListener("click", () => { if (window.omDayBookExport) window.omDayBookExport(); else loadDayBook().then(() => window.omDayBookExport?.()).catch(e => alert(e.message)); });
   $("ledgerParty").addEventListener("change",()=>loadPartyLedger().catch(e=>setMessage("ledgerMessage",e.message,true)));
   $("ledgerExport").addEventListener("click",()=>{if(window.omLedgerExport)window.omLedgerExport();});
