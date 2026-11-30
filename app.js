@@ -141,7 +141,7 @@
     const party = inv.parties || {};
     const rows = (inv.invoice_items || []).map((item, i) => {
       const taxable = Number(item.amount || 0);
-      const tax = taxable * Number(item.gst_percent || 0) / 100;
+      const tax = Math.round(taxable * Number(item.gst_percent || 0)) / 100;
       return `<tr><td>${i+1}</td><td>${escapeHtml(item.description || item.products?.name || "")}</td><td>${escapeHtml(item.products?.hsn_code || "—")}</td><td>${Number(item.quantity).toLocaleString("en-IN")} ${escapeHtml(item.products?.unit || "")}</td><td>₹${Number(item.rate).toFixed(2)}</td><td>${Number(item.gst_percent).toFixed(2)}%</td><td>₹${taxable.toFixed(2)}</td><td>₹${tax.toFixed(2)}</td><td>₹${(taxable+tax).toFixed(2)}</td></tr>`;
     }).join("");
     const title = inv.invoice_type === "sale" ? "TAX INVOICE" : "PURCHASE BILL";
