@@ -57,7 +57,7 @@
         <article class="stat-card"><span>Products</span><strong id="productCount">0</strong><small>Items in stock register</small></article>
       </section>
 
-      <section class="workspace">
+      <section class="workspace" id="masters">
         <div class="section-heading"><div><p class="eyebrow">MASTER DATA</p><h2>Parties & Products / Stock</h2></div><span class="muted">पहला सक्रिय मॉड्यूल</span></div>
         <div class="workspace-grid">
           <article class="panel">
@@ -126,7 +126,7 @@
         </article>
       </section>
 
-      <section class="workspace">
+      <section class="workspace" id="accounts">
         <div class="section-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>Payment / Receipt & Outstanding</h2></div><span class="muted">Customer Receipt • Supplier Payment</span></div>
         <article class="panel"><form id="transactionForm" class="invoice-form">
           <div class="form-row">
@@ -147,7 +147,7 @@
       </section>
 
 
-      <section class="workspace">
+      <section class="workspace" id="ledger">
         <div class="section-heading"><div><p class="eyebrow">PARTY ACCOUNTS</p><h2>Customer / Supplier Ledger</h2></div><span class="muted">Party-wise Debit • Credit • Balance</span></div>
         <article class="panel">
           <div class="ledger-toolbar"><div><label for="ledgerParty">Party चुनें</label><select id="ledgerParty"><option value="">Party चुनें</option></select></div><div class="ledger-actions"><button id="ledgerExport" class="secondary" type="button">Export Excel (CSV)</button><button id="ledgerPrint" class="secondary" type="button">Print Ledger</button></div></div>
@@ -158,7 +158,7 @@
         </article>
       </section>
 
-      <section class="workspace">
+      <section class="workspace" id="daybook">
         <div class="section-heading"><div><p class="eyebrow">REPORTS</p><h2>Day Book / दैनिक लेखा</h2></div><span class="muted">Date-wise business transactions</span></div>
         <article class="panel">
           <div class="form-row"><div><label for="reportFrom">From Date</label><input id="reportFrom" type="date"></div><div><label for="reportTo">To Date</label><input id="reportTo" type="date"></div><div class="ledger-actions"><button id="runDayBook" class="primary" type="button">रिपोर्ट देखें</button><button id="dayBookExport" class="secondary" type="button">Export CSV</button></div></div>
@@ -167,7 +167,7 @@
           <p class="hint">यह रिपोर्ट Posted invoices और सेव किए गए Receipt/Payment पर आधारित है।</p>
         </article>
       </section>
-      <section class="workspace">
+      <section class="workspace" id="reports">
         <div class="section-heading"><div><p class="eyebrow">FINANCIAL OVERVIEW</p><h2>व्यवसाय वित्तीय सारांश</h2></div><span class="muted">Posted records पर आधारित</span></div>
         <article class="panel">
           <div class="stats-grid">
