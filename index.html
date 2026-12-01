@@ -33,7 +33,8 @@
         <div class="brand-lockup"><div class="brand-mark small">OM</div><div><strong>OM TRADERS</strong><small>Online Accounting</small></div></div>
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
-      <section class="welcome">
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#dashboard">Gateway</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Reports</a></nav>
+      <section id="dashboard" class="welcome">
         <div><p class="eyebrow">BUSINESS OVERVIEW</p><h1 id="businessTitle">OM TRADERS</h1><p id="userEmail" class="muted"></p></div>
         <span id="roleTag" class="role-tag">Admin</span>
       </section>
@@ -49,7 +50,7 @@
         </form>
         <p id="businessMessage" class="message" role="status"></p>
       </section>
-      <section class="stats-grid">
+      <section class="stats-grid" id="dashboardStats">
         <article class="stat-card"><span>Sales</span><strong id="salesTotal">₹0.00</strong><small>Posted sales invoices</small></article>
         <article class="stat-card"><span>Purchases</span><strong id="purchaseTotal">₹0.00</strong><small>Posted purchase invoices</small></article>
         <article class="stat-card"><span>Customers</span><strong id="customerCount">0</strong><small>Customer accounts</small></article>
@@ -98,7 +99,7 @@
           </article>
         </div>
       </section>
-      <section class="workspace invoice-workspace">
+      <section class="workspace invoice-workspace" id="billing">
         <div class="section-heading"><div><p class="eyebrow">BILLING</p><h2>Sales & Purchase Entry</h2></div><span class="muted">पहले Draft सुरक्षित होगा</span></div>
         <article class="panel">
           <form id="invoiceForm" class="invoice-form">
