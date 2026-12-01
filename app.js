@@ -47,6 +47,39 @@
     currentRole = member.role || "employee";
     currentPermissions = member.permissions || {};
     $("roleTag").textContent = currentRole === "admin" ? "Admin" : "Employee";
+    applyRolePermissions();
+  }
+
+  // UI visibility is convenience only; Supabase RLS remains the security boundary.
+  function applyRolePermissions() {
+    const isAdmin = currentRole === "admin";
+    const can = (key) => isAdmin || currentPermissions[key] === true;
+
+    $("businessForm").hidden = !isAdmin;
+    $("partyForm").hidden = !can("parties");
+    $("productForm").hidden = !can("stock");
+
+    const invoiceType = $("invoiceType");
+    const saleOption = [...invoiceType.options].find(option => option.value === "sale");
+    const purchaseOption = [...invoiceType.options].find(option => option.value === "purchase");
+    if (saleOption) saleOption.disabled = !can("sales");
+    if (purchaseOption) purchaseOption.disabled = !can("purchase");
+    $("invoiceForm").hidden = !can("sales") && !can("purchase");
+    if (invoiceType.selectedOptions[0]?.disabled) {
+      invoiceType.value = can("sales") ? "sale" : "purchase";
+      invoiceType.dispatchEvent(new Event("change"));
+    }
+
+    const transactionType = $("transactionType");
+    const receiptOption = [...transactionType.options].find(option => option.value === "receipt");
+    const paymentOption = [...transactionType.options].find(option => option.value === "payment");
+    if (receiptOption) receiptOption.disabled = !can("sales");
+    if (paymentOption) paymentOption.disabled = !can("purchase");
+    $("transactionForm").hidden = !can("sales") && !can("purchase");
+    if (transactionType.selectedOptions[0]?.disabled) {
+      transactionType.value = can("sales") ? "receipt" : "payment";
+      transactionType.dispatchEvent(new Event("change"));
+    }
   }
 
   async function loadDashboard() {
@@ -235,6 +268,12 @@
   }
 
   async function loadAccountingReports() {
+    // The existing SECURITY DEFINER report RPC has not yet been audited for tenant scoping.
+    // Keep it owner-admin only until its body and EXECUTE grants are verified in Supabase.
+    if (currentRole !== "admin") {
+      setMessage("accountingReportsMessage", "Employee रिपोर्ट access सुरक्षा जाँच पूरी होने तक बंद है।");
+      return;
+    }
     setMessage("accountingReportsMessage","Journal Reports लोड हो रहे हैं…");
     const {data,error}=await client.rpc("get_om_financial_reports");
     if(error) throw error;
