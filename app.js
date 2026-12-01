@@ -130,8 +130,11 @@
       alert("Invoice Post नहीं हुआ: " + error.message);
       return;
     }
-    await Promise.all([loadDashboard(), loadProducts(), loadDraftInvoices(), loadTransactions()]);
-    await refreshAccountingReportsSafely();
+    try {
+      await refreshAfterAccountingMutation();
+    } catch (refreshError) {
+      setMessage("businessMessage", "Invoice Post हो गया है, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: " + (refreshError.message || "डेटा Refresh करें।"), true);
+    }
     alert("Invoice " + (data?.invoice_no || "") + " सफलतापूर्वक Posted हो गया। Stock भी अपडेट हो गया है।");
   }
   async function printInvoice(id) {
@@ -304,6 +307,20 @@
     await loadTransactions();
     await loadPartyLedger();
   }
+
+  // Keep every dependent view in sync after a successful accounting mutation.
+  async function refreshAfterAccountingMutation() {
+    await Promise.all([
+      loadDashboard(),
+      loadProducts(),
+      loadDraftInvoices(),
+      loadTransactions(),
+      loadDayBook(),
+      loadFinancialOverview(),
+      refreshAccountingReportsSafely()
+    ]);
+    await loadPartyLedger();
+  }
   function invoiceAmounts() {
     const lines = [...document.querySelectorAll('.invoice-line')].map(row => ({
       productId: row.querySelector('.line-product').value,
@@ -437,7 +454,7 @@
   });
 
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
-  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");await loadTransactions();await refreshAccountingReportsSafely();});
+  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:currentUser.id,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
   $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("businessMessage", "Day Book: " + e.message, true)));
   $("refreshFinancialReport").addEventListener("click", () => loadFinancialOverview().catch(e => setMessage("financialReportMessage", e.message, true)));
