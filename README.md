@@ -21,13 +21,14 @@ The app expects these existing Supabase tables: `businesses`, `parties`, `produc
 Row Level Security must remain enabled. Business-member access is implemented by the additive migration `supabase/migrations/20261201_business_member_permissions.sql`.
 
 ### Enable employee access safely
-1. Review the migration and apply it in the Supabase SQL Editor.
-2. Ensure each employee has a `business_members` row with the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin role, and a `permissions` JSON object.
-3. The app resolves the business owner from the signed-in user's membership and uses that owner's `owner_id` for accounting records.
-4. Admin members receive full access. Employee permission keys are `sales`, `purchase`, `parties`, `stock`, and `reports`.
-5. Keep the `service_role` key server-side only.
+1. Review and apply `supabase/migrations/20261201_business_member_permissions.sql` in the Supabase SQL Editor.
+2. Then apply `supabase/migrations/20261201_employee_invoice_rpc_access.sql` in the Supabase SQL Editor. This follow-up allows Sales/Purchase staff to read the party/product lists needed for vouchers, posts invoices against the business owner's stock ledger after checking the matching permission, and resolves reports for members with the `reports` permission.
+3. Ensure each employee has a `business_members` row with the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin role, and a `permissions` JSON object.
+4. The app resolves the business owner from the signed-in user's membership and uses that owner's `owner_id` for accounting records.
+5. Admin members receive full access. Employee permission keys are `sales`, `purchase`, `parties`, `stock`, and `reports`.
+6. Keep the `service_role` key server-side only.
 
-The migration is additive and does not delete or rewrite existing accounting records. Before enabling employee invoice posting in production, audit the existing `post_om_invoice` and `get_om_financial_reports` RPC function definitions and grants; their definitions are stored in Supabase and are not included in this repository snapshot.
+Both migrations are additive and do not delete or rewrite existing accounting records. They are committed to GitHub but are not automatically applied to the Supabase database; run them in the stated order before testing employee access. The follow-up keeps report access read-only through RLS and checks invoice type permissions inside the posting RPC.
 
 ## Planned modules
 Purchase, sales and GST invoices, stock, parties and ledgers, receipts/payments, outstanding, reports, exports and role-based employee permissions.
