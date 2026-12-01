@@ -620,6 +620,7 @@
     };
 
     if (event.altKey && key === "l") {
+      if (!can("reports")) return;
       event.preventDefault();
       go("ledger", "ledgerParty");
       return;
@@ -638,9 +639,9 @@
       case "f10":
         if (can("stock")) { event.preventDefault(); go("masters", "productName"); }
         break;
-      case "d": event.preventDefault(); go("daybook", "reportFrom"); break;
-      case "b": event.preventDefault(); go("reports", "refreshFinancialReport"); break;
-      case "r": event.preventDefault(); go("reports", "refreshAccountingReports"); break;
+      case "d": if (can("reports")) { event.preventDefault(); go("daybook", "reportFrom"); } break;
+      case "b": if (can("reports")) { event.preventDefault(); go("reports", "refreshFinancialReport"); } break;
+      case "r": if (can("reports")) { event.preventDefault(); go("reports", "refreshAccountingReports"); } break;
     }
   });
 
