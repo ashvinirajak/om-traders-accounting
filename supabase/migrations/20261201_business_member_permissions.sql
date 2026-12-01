@@ -102,7 +102,7 @@ USING (
     SELECT 1
     FROM public.invoices i
     WHERE i.id = invoice_id
-      AND i.owner_id = owner_id
+      AND i.owner_id = invoice_items.owner_id
       AND public.has_business_permission(
         i.owner_id,
         CASE i.invoice_type
