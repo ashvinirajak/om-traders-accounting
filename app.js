@@ -280,7 +280,15 @@
     const tb=data?.trial_balance||[], pnl=data?.profit_and_loss||[], bs=data?.balance_sheet||[];
     $("tbDebit").textContent=money(data?.totals?.debits||0);
     $("tbCredit").textContent=money(data?.totals?.credits||0);
-    $("pnlNet").textContent=money(data?.totals?.net_profit||0);
+    // Derive profit from the displayed P&L account balances. This prevents an
+    // older database RPC from adding expenses to income (e.g. 1,468 + 1,460).
+    const netProfit=Number(pnl.reduce((sum,row)=>{
+      const amount=Number(row.amount||0);
+      if(row.account_type==="income") return sum+amount;
+      if(row.account_type==="expense") return sum-amount;
+      return sum;
+    },0).toFixed(2));
+    $("pnlNet").textContent=money(netProfit);
     $("tbStatus").textContent=data?.is_balanced?"Balanced":"Difference";
     $("tbStatus").style.color=data?.is_balanced?"#16834a":"#c0392b";
     $("trialBalanceRows").innerHTML=tb.length?tb.map(x=>{
@@ -288,8 +296,14 @@
       return `<tr><td>${escapeHtml(x.account_code)}</td><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${net>0?money(net):"—"}</td><td>${net<0?money(-net):"—"}</td></tr>`;
     }).join(""):'<tr><td colspan="5">कोई Journal Entry नहीं है।</td></tr>';
     $("profitLossRows").innerHTML=pnl.length?pnl.map(x=>`<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="3">कोई आय/व्यय दर्ज नहीं है।</td></tr>';
-    $("balanceSheetRows").innerHTML=bs.length?bs.map(x=>`<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="3">कोई Balance Sheet Entry नहीं है।</td></tr>';
-    setMessage("accountingReportsMessage",data?.is_balanced?"रिपोर्ट अपडेट हुई। Trial Balance बराबर है।":"रिपोर्ट अपडेट हुई, लेकिन Trial Balance में अंतर है। कृपया Entries जाँचें।",!data?.is_balanced);
+    $("balanceSheetRows").innerHTML=bs.length?bs.map(x=>{
+      const amount=x.account_name==="Current Period Profit"?netProfit:x.amount;
+      return `<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(amount)}</td></tr>`;
+    }).join(""):'<tr><td colspan="3">कोई Balance Sheet Entry नहीं है।</td></tr>';
+    const profitCorrected=Math.abs(Number(data?.totals?.net_profit||0)-netProfit)>=0.01;
+    setMessage("accountingReportsMessage",data?.is_balanced
+      ?(profitCorrected?"रिपोर्ट अपडेट हुई। Net Profit को P&L से सही गणना करके दिखाया गया है; Database migration भी लागू करें।":"रिपोर्ट अपडेट हुई। Trial Balance बराबर है।")
+      :"रिपोर्ट अपडेट हुई, लेकिन Trial Balance में अंतर है। कृपया Entries जाँचें।",!data?.is_balanced);
   }
 
   async function refreshAccountingReportsSafely() {
