@@ -22,6 +22,7 @@ AS $function$
         AND bm.user_id = (SELECT auth.uid())
         AND (
           bm.role = 'admin'
+          OR permission_key IS NULL
           OR bm.permissions -> permission_key = 'true'::jsonb
         )
     );
@@ -36,7 +37,7 @@ CREATE POLICY business_members_read_business_profile
 ON public.businesses
 FOR SELECT
 TO authenticated
-USING (public.has_business_permission(owner_id, 'parties'));
+USING (public.has_business_permission(owner_id, NULL));
 
 -- Parties
 DROP POLICY IF EXISTS business_members_parties_access ON public.parties;
