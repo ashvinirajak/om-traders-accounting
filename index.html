@@ -34,6 +34,29 @@
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
       <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#dashboard">Gateway</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Reports</a></nav>
+
+      <section class="gateway-panel" id="gateway">
+        <div class="gateway-heading"><div><span>GATEWAY OF TALLY</span><h2>OM TRADERS</h2><small>Accounting • Inventory • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
+        <div class="gateway-columns">
+          <div class="gateway-group"><h3>TRANSACTIONS</h3>
+            <a href="#billing"><kbd>F8</kbd><span><b>Sales</b><small>Sales Invoice बनाएं</small></span><i>›</i></a>
+            <a href="#billing"><kbd>F9</kbd><span><b>Purchase</b><small>Purchase Bill दर्ज करें</small></span><i>›</i></a>
+            <a href="#accounts"><kbd>F5</kbd><span><b>Payment</b><small>Supplier को भुगतान</small></span><i>›</i></a>
+            <a href="#accounts"><kbd>F6</kbd><span><b>Receipt</b><small>Customer से राशि प्राप्त</small></span><i>›</i></a>
+          </div>
+          <div class="gateway-group"><h3>MASTERS & INVENTORY</h3>
+            <a href="#masters"><kbd>F4</kbd><span><b>Party / Ledger</b><small>Customer और Supplier</small></span><i>›</i></a>
+            <a href="#masters"><kbd>F10</kbd><span><b>Stock Items</b><small>Product और Stock Register</small></span><i>›</i></a>
+            <a href="#ledger"><kbd>Alt+L</kbd><span><b>Ledger</b><small>Party-wise हिसाब</small></span><i>›</i></a>
+          </div>
+          <div class="gateway-group"><h3>REPORTS</h3>
+            <a href="#daybook"><kbd>D</kbd><span><b>Day Book</b><small>दिनभर के लेन-देन</small></span><i>›</i></a>
+            <a href="#reports"><kbd>B</kbd><span><b>Balance & Financial</b><small>Financial Overview</small></span><i>›</i></a>
+            <a href="#reports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a>
+          </div>
+        </div>
+        <div class="gateway-bottom"><span><b>Quick Start</b> — किसी विकल्प पर क्लिक करके काम शुरू करें</span><a href="#dashboardStats">Dashboard Summary ↓</a></div>
+      </section>
       <section id="dashboard" class="welcome">
         <div><p class="eyebrow">BUSINESS OVERVIEW</p><h1 id="businessTitle">OM TRADERS</h1><p id="userEmail" class="muted"></p></div>
         <span id="roleTag" class="role-tag">Admin</span>
