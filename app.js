@@ -276,10 +276,10 @@
   }
 
   async function loadAccountingReports() {
-    // The existing SECURITY DEFINER report RPC has not yet been audited for tenant scoping.
-    // Keep it owner-admin only until its body and EXECUTE grants are verified in Supabase.
-    if (currentRole !== "admin") {
-      setMessage("accountingReportsMessage", "Employee रिपोर्ट access सुरक्षा जाँच पूरी होने तक बंद है।");
+    // Employee report access is also enforced by the SECURITY INVOKER RPC and RLS.
+    // The employee-access SQL migration must be applied before this permission is effective.
+    if (!hasPermission("reports")) {
+      setMessage("accountingReportsMessage", "आपके Login को Accounting Reports देखने की अनुमति नहीं है।");
       return;
     }
     setMessage("accountingReportsMessage","Journal Reports लोड हो रहे हैं…");
