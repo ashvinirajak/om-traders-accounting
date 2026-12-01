@@ -11,6 +11,9 @@
   let partiesCache = [];
   let productsCache = [];
 
+  // UI checks are convenience only; Supabase RLS/RPC remains the security boundary.
+  const hasPermission = (key) => currentRole === "admin" || currentPermissions[key] === true;
+
   const money = (value) => new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 2
   }).format(Number(value || 0));
@@ -123,7 +126,7 @@
     $("partyRows").innerHTML = rows.length ? rows.map(p => `<tr>
       <td><strong>${escapeHtml(p.name)}</strong></td><td>${escapeHtml(p.party_type)}</td>
       <td>${escapeHtml(p.phone || "—")}</td><td>${money(p.opening_balance)}</td>
-      <td><button class="table-action danger" data-delete-party="${p.id}" aria-label="Delete party">Delete</button></td></tr>`).join("")
+      <td>${hasPermission("parties") ? `<button class="table-action danger" data-delete-party="${p.id}" aria-label="Delete party">Delete</button>` : "—"}</td></tr>`).join("")
       : '<tr><td colspan="5">कोई Party नहीं मिली।</td></tr>';
     $("partyListMessage").textContent = `${partiesCache.length} parties saved`;
   }
@@ -148,7 +151,7 @@
       <td><strong>${escapeHtml(p.name)}</strong><small class="cell-sub">${Number(p.gst_percent || 0)}% GST</small></td>
       <td>${escapeHtml(p.sku || "—")}</td><td>${money(p.sale_rate)}</td>
       <td>${Number(p.current_stock ?? p.opening_stock ?? 0).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
-      <td><button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button></td></tr>`).join("")
+      <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
   async function loadInvoiceOptions() {
@@ -168,9 +171,11 @@
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
       <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
-      <td>${row.status === "draft" ? `<button class="table-action" data-post-invoice="${row.id}">Post</button>` : `<button class="table-action" data-print-invoice="${row.id}">Print</button>`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `<button class="table-action" data-print-invoice="${row.id}">Print</button>`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
   }
   async function postInvoice(id, button) {
+    const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
+    if (!hasPermission(permission)) { alert("इस Invoice को Post करने की अनुमति नहीं है।"); return; }
     if (!confirm("इस Draft को Post करें? Posting के बाद Sales/Purchase totals और stock balance अपडेट होंगे।")) return;
     button.disabled = true;
     button.textContent = "Posting…";
@@ -477,6 +482,7 @@
 
   $("businessForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (currentRole !== "admin") return setMessage("businessMessage", "केवल Admin Business Profile बदल सकता है।", true);
     setMessage("businessMessage", "Saving…");
     const payload = { owner_id: businessOwnerId, business_name: $("businessName").value.trim(),
       phone: $("businessPhone").value.trim() || null, gstin: $("businessGstin").value.trim().toUpperCase() || null,
@@ -490,6 +496,7 @@
   $("partyForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!currentUser) return;
+    if (!hasPermission("parties")) return setMessage("partyMessage", "आपको Party जोड़ने की अनुमति नहीं है।", true);
     setMessage("partyMessage", "Saving…");
     const payload = { owner_id: businessOwnerId, name: $("partyName").value.trim(),
       party_type: $("partyType").value, phone: $("partyPhone").value.trim() || null,
@@ -505,6 +512,7 @@
   $("productForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!currentUser) return;
+    if (!hasPermission("stock")) return setMessage("productMessage", "आपको Product जोड़ने की अनुमति नहीं है।", true);
     setMessage("productMessage", "Saving…");
     const payload = { owner_id: businessOwnerId, name: $("productName").value.trim(),
       sku: $("productSku").value.trim() || null, unit: $("productUnit").value.trim() || "Pcs",
@@ -523,6 +531,7 @@
   $('addInvoiceLine').addEventListener('click',addInvoiceLine);
   $('invoiceForm').addEventListener('submit',async event=>{
     event.preventDefault(); if(!currentUser)return;
+    if (!hasPermission($("invoiceType").value === "sale" ? "sales" : "purchase")) return setMessage("invoiceMessage", "इस प्रकार का Invoice बनाने की अनुमति नहीं है。", true);
     const v=invoiceAmounts(), invoiceNo=$('invoiceNumber').value.trim();
     if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal+v.tax)
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
@@ -544,7 +553,7 @@
   });
 
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
-  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
+  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
   $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("businessMessage", "Day Book: " + e.message, true)));
   $("refreshFinancialReport").addEventListener("click", () => loadFinancialOverview().catch(e => setMessage("financialReportMessage", e.message, true)));
@@ -557,14 +566,18 @@
   $("productSearch").addEventListener("input", renderProducts);
   $("partyRows").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-delete-party]");
-    if (!button || !confirm("इस Party को हटाएँ?")) return;
+    if (!button) return;
+    if (!hasPermission("parties")) return setMessage("partyListMessage", "आपको Party हटाने की अनुमति नहीं है।", true);
+    if (!confirm("इस Party को हटाएँ?")) return;
     const { error } = await client.from("parties").delete().eq("id", button.dataset.deleteParty).eq("owner_id", businessOwnerId);
     if (error) return setMessage("partyListMessage", error.message, true);
     try { await refreshMasters(); } catch (e) { setMessage("partyListMessage", e.message, true); }
   });
   $("productRows").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-delete-product]");
-    if (!button || !confirm("इस Product को हटाएँ?")) return;
+    if (!button) return;
+    if (!hasPermission("stock")) return setMessage("productMessage", "आपको Product हटाने की अनुमति नहीं है।", true);
+    if (!confirm("इस Product को हटाएँ?")) return;
     const { error } = await client.from("products").delete().eq("id", button.dataset.deleteProduct).eq("owner_id", businessOwnerId);
     if (error) return setMessage("productMessage", error.message, true);
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
