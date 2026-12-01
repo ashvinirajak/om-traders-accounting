@@ -51,3 +51,22 @@ td,th{border-bottom:1px solid #d6dadd;padding:8px}
 .module-card{border-radius:0;box-shadow:none}
 footer{color:#777}
 @media(max-width:700px){.tally-menu{overflow-x:auto;flex-wrap:nowrap}.tally-menu a{white-space:nowrap;padding:10px 12px}.shell{width:100%;padding:0}.topbar{padding:10px}.welcome{padding:14px 12px}.workspace,.module-section{margin-top:12px}.stats-grid{gap:1px}.stat-card{padding:12px}.section-heading{padding:9px 10px}}
+
+/* Gateway of Tally-style quick access */
+.gateway-panel{margin:14px 0 0;background:#f7f8fa;border:1px solid #aeb8c1;box-shadow:0 2px 5px #0000000d}
+.gateway-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:14px 18px;background:#344b5d;color:#fff;border-bottom:4px solid #f58220}
+.gateway-heading span{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#ffd2a8}
+.gateway-heading h2{font-size:23px;margin:4px 0 2px;color:#fff}
+.gateway-heading small{font-size:12px;color:#dce5ec}
+.gateway-date{text-align:right;display:grid;gap:5px;font-size:11px;color:#fff}
+.gateway-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#c5cdd3}
+.gateway-group{background:#fff;padding:13px 14px 15px}
+.gateway-group h3{font-size:12px;letter-spacing:.7px;color:#526979;border-bottom:1px solid #dce2e6;padding:0 0 9px;margin:0 0 7px}
+.gateway-group>a{display:flex;align-items:center;gap:10px;text-decoration:none;color:#293b49;padding:9px 7px;border-bottom:1px solid #edf0f2;min-height:54px}
+.gateway-group>a:hover,.gateway-group>a:focus{background:#fff3e8;outline:1px solid #f2b17c}
+.gateway-group kbd{display:grid;place-items:center;min-width:43px;height:28px;padding:0 5px;background:#edf1f4;border:1px solid #c4cdd3;border-radius:2px;color:#42596a;font-size:10px;font-weight:800}
+.gateway-group>a span{display:grid;gap:3px;flex:1}.gateway-group>a b{font-size:13px}.gateway-group>a small{font-size:11px;color:#77838c}.gateway-group>a i{font-style:normal;font-size:22px;color:#e87516}
+.gateway-bottom{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#e9eef2;color:#536574;font-size:11px}
+.gateway-bottom a{color:#b9530a;font-weight:800;text-decoration:none}
+#dashboardStats{margin-top:12px}
+@media(max-width:760px){.gateway-columns{grid-template-columns:1fr}.gateway-heading{padding:12px}.gateway-heading h2{font-size:20px}.gateway-date{font-size:10px}.gateway-group{padding:10px 12px}.gateway-group>a{min-height:48px}}
