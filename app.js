@@ -570,5 +570,63 @@
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
+  // Tally-style keyboard navigation. Never steal keys while the user is typing.
+  document.addEventListener("keydown", (event) => {
+    if ($("appView").classList.contains("hidden")) return;
+    const target = event.target;
+    const typing = target instanceof HTMLElement &&
+      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if (typing) return;
+
+    const key = event.key.toLowerCase();
+    const can = (permission) => currentRole === "admin" || currentPermissions[permission] === true;
+    const go = (sectionId, focusId) => {
+      const section = $(sectionId);
+      if (!section) return;
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (focusId && $(focusId) && !$(focusId).disabled && !$(focusId).hidden) {
+        window.setTimeout(() => $(focusId).focus({ preventScroll: true }), 180);
+      }
+    };
+    const chooseInvoice = (type) => {
+      const permission = type === "sale" ? "sales" : "purchase";
+      if (!can(permission)) return;
+      $("invoiceType").value = type;
+      $("invoiceType").dispatchEvent(new Event("change"));
+      go("billing", "invoiceNumber");
+    };
+    const chooseTransaction = (type) => {
+      const permission = type === "receipt" ? "sales" : "purchase";
+      if (!can(permission)) return;
+      $("transactionType").value = type;
+      $("transactionType").dispatchEvent(new Event("change"));
+      go("accounts", "transactionAmount");
+    };
+
+    if (event.altKey && key === "l") {
+      event.preventDefault();
+      go("ledger", "ledgerParty");
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    switch (key) {
+      case "f8": event.preventDefault(); chooseInvoice("sale"); break;
+      case "f9": event.preventDefault(); chooseInvoice("purchase"); break;
+      case "f5": event.preventDefault(); chooseTransaction("payment"); break;
+      case "f6": event.preventDefault(); chooseTransaction("receipt"); break;
+      case "f4":
+        event.preventDefault();
+        go("masters", can("parties") ? "partyName" : (can("stock") ? "productName" : null));
+        break;
+      case "f10":
+        if (can("stock")) { event.preventDefault(); go("masters", "productName"); }
+        break;
+      case "d": event.preventDefault(); go("daybook", "reportFrom"); break;
+      case "b": event.preventDefault(); go("reports", "refreshFinancialReport"); break;
+      case "r": event.preventDefault(); go("reports", "refreshAccountingReports"); break;
+    }
+  });
+
   start();
 })();
