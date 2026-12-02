@@ -286,8 +286,11 @@
     const {data,error}=await client.rpc("get_om_financial_reports");
     if(error) throw error;
     const tb=data?.trial_balance||[], pnl=data?.profit_and_loss||[], bs=data?.balance_sheet||[];
-    $("tbDebit").textContent=money(data?.totals?.debits||0);
-    $("tbCredit").textContent=money(data?.totals?.credits||0);
+    // Use the exact visible Trial Balance rows for the totals.
+    const displayedDebits=Number(tb.reduce((sum,row)=>sum+Math.max(0,Number(row.net_debit||0)),0).toFixed(2));
+    const displayedCredits=Number(tb.reduce((sum,row)=>sum+Math.max(0,-Number(row.net_debit||0)),0).toFixed(2));
+    $("tbDebit").textContent=money(displayedDebits);
+    $("tbCredit").textContent=money(displayedCredits);
     // Derive profit from the displayed P&L account balances. This prevents an
     // older database RPC from adding expenses to income (e.g. 1,468 + 1,460).
     const netProfit=Number(pnl.reduce((sum,row)=>{
@@ -297,8 +300,9 @@
       return sum;
     },0).toFixed(2));
     $("pnlNet").textContent=money(netProfit);
-    $("tbStatus").textContent=data?.is_balanced?"Balanced":"Difference";
-    $("tbStatus").style.color=data?.is_balanced?"#16834a":"#c0392b";
+    const trialBalanceIsBalanced=Math.abs(displayedDebits-displayedCredits)<0.01;
+    $("tbStatus").textContent=trialBalanceIsBalanced?"Balanced":"Difference";
+    $("tbStatus").style.color=trialBalanceIsBalanced?"#16834a":"#c0392b";
     $("trialBalanceRows").innerHTML=tb.length?tb.map(x=>{
       const net=Number(x.net_debit||0);
       return `<tr><td>${escapeHtml(x.account_code)}</td><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${net>0?money(net):"—"}</td><td>${net<0?money(-net):"—"}</td></tr>`;
@@ -309,9 +313,9 @@
       return `<tr><td>${escapeHtml(x.account_name)}</td><td>${escapeHtml(x.account_type)}</td><td>${money(amount)}</td></tr>`;
     }).join(""):'<tr><td colspan="3">कोई Balance Sheet Entry नहीं है।</td></tr>';
     const profitCorrected=Math.abs(Number(data?.totals?.net_profit||0)-netProfit)>=0.01;
-    setMessage("accountingReportsMessage",data?.is_balanced
+    setMessage("accountingReportsMessage",trialBalanceIsBalanced
       ?(profitCorrected?"रिपोर्ट अपडेट हुई। Net Profit को P&L से सही गणना करके दिखाया गया है; Database migration भी लागू करें।":"रिपोर्ट अपडेट हुई। Trial Balance बराबर है।")
-      :"रिपोर्ट अपडेट हुई, लेकिन Trial Balance में अंतर है। कृपया Entries जाँचें।",!data?.is_balanced);
+      :"रिपोर्ट अपडेट हुई, लेकिन Trial Balance में अंतर है। कृपया Entries जाँचें।",!trialBalanceIsBalanced);
   }
 
   async function refreshAccountingReportsSafely() {
@@ -597,9 +601,7 @@
     const key = event.key.toLowerCase();
     const can = (permission) => currentRole === "admin" || currentPermissions[permission] === true;
     const go = (sectionId, focusId) => {
-      const section = $(sectionId);
-      if (!section) return;
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      showPage(sectionId);
       if (focusId && $(focusId) && !$(focusId).disabled && !$(focusId).hidden) {
         window.setTimeout(() => $(focusId).focus({ preventScroll: true }), 180);
       }
@@ -643,6 +645,40 @@
       case "b": if (can("reports")) { event.preventDefault(); go("reports", "refreshFinancialReport"); } break;
       case "r": if (can("reports")) { event.preventDefault(); go("reports", "refreshAccountingReports"); } break;
     }
+  });
+
+  // Tally-style page navigation: show one module at a time.
+  function showPage(id, updateHash = true) {
+    const target = $(id);
+    if (!target) return;
+    document.querySelectorAll("#appView > section").forEach(section => {
+      section.classList.add("page-screen");
+      section.classList.toggle("is-active", section.id === id ||
+        (id === "dashboard" && section.id === "dashboardStats"));
+    });
+    if (id === "dashboardStats") $("dashboard")?.classList.add("is-active");
+    document.querySelectorAll(".tally-menu a").forEach(link => {
+      const active = link.getAttribute("href") === "#" + id;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    });
+    if (updateHash && location.hash !== "#" + id) history.replaceState(null,"","#"+id);
+    $("appView").classList.add("page-mode");
+    target.scrollTop = 0;
+  }
+  document.addEventListener("click", event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || !document.querySelector("#appView "+link.getAttribute("href"))) return;
+    const id = link.getAttribute("href").slice(1);
+    if (["ledger","daybook","reports","accountingReports"].includes(id) &&
+        !(currentRole === "admin" || currentPermissions.reports === true)) return;
+    event.preventDefault();
+    showPage(id);
+  });
+  window.addEventListener("hashchange", () => {
+    const id = location.hash.slice(1);
+    if (id && $(id)) showPage(id,false);
   });
 
   start();
