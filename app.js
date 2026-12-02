@@ -46,12 +46,17 @@
       .eq("user_id", currentUser.id)
       .maybeSingle();
     if (error) throw error;
+    // The owner can work directly under auth.uid(); linked employees need a
+    // business_members row. Preserve the original Admin login in both cases.
     if (!member?.owner_id) {
-      throw new Error("इस Login को OM TRADERS Business से नहीं जोड़ा गया है। Admin से सदस्यता जाँचें।");
+      businessOwnerId = currentUser.id;
+      currentRole = "admin";
+      currentPermissions = {};
+    } else {
+      businessOwnerId = member.owner_id;
+      currentRole = member.role || "employee";
+      currentPermissions = member.permissions || {};
     }
-    businessOwnerId = member.owner_id;
-    currentRole = member.role || "employee";
-    currentPermissions = member.permissions || {};
     $("roleTag").textContent = currentRole === "admin" ? "Admin" : "Employee";
     applyRolePermissions();
   }
@@ -64,9 +69,21 @@
     $("businessForm").hidden = !isAdmin;
     $("partyForm").hidden = !can("parties");
     $("productForm").hidden = !can("stock");
-    const canViewReports = can("reports");
-    ["ledger", "daybook", "reports", "accountingReports"].forEach(id => { if ($(id)) $(id).hidden = !canViewReports; });
-    document.querySelectorAll('a[href="#ledger"], a[href="#daybook"], a[href="#reports"], a[href="#accountingReports"]').forEach(link => { link.hidden = !canViewReports; });
+    const pageAccess = {
+      gateway: true, dashboardPage: true,
+      masters: can("parties") || can("stock") || can("sales") || can("purchase"),
+      billing: can("sales") || can("purchase"),
+      accounts: can("sales") || can("purchase"),
+      ledger: can("reports"), daybook: can("reports"),
+      reports: can("reports"), accountingReports: can("reports")
+    };
+    Object.entries(pageAccess).forEach(([id, allowed]) => {
+      if ($(id)) $(id).hidden = !allowed;
+    });
+    document.querySelectorAll(".tally-menu a[href^='#'], .gateway-panel a[href^='#']").forEach(link => {
+      const id = link.getAttribute("href").slice(1);
+      if (Object.prototype.hasOwnProperty.call(pageAccess, id)) link.hidden = !pageAccess[id];
+    });
 
     const invoiceType = $("invoiceType");
     const saleOption = [...invoiceType.options].find(option => option.value === "sale");
@@ -92,12 +109,14 @@
   }
 
   async function loadDashboard() {
+    const canReadParties = hasPermission("parties") || hasPermission("sales") || hasPermission("purchase");
+    const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const [business, sales, purchases, customers, products] = await Promise.all([
       client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", businessOwnerId).maybeSingle(),
-      client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted"),
-      client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted"),
-      client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]),
-      client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId)
+      hasPermission("sales") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted") : Promise.resolve({data:[],error:null}),
+      hasPermission("purchase") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted") : Promise.resolve({data:[],error:null}),
+      canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
+      canReadProducts ? client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId) : Promise.resolve({data:[],count:0,error:null})
     ]);
     for (const result of [business, sales, purchases, customers, products]) if (result.error) throw result.error;
     const profile = business.data;
@@ -427,18 +446,35 @@
     await loadPartyLedger();
   }
 
-  // Keep every dependent view in sync after a successful accounting mutation.
-  async function refreshAfterAccountingMutation() {
+  // Load only modules the signed-in member is allowed to read. Supabase RLS
+  // remains authoritative; a denied module must not turn into a failed login.
+  async function loadWorkspaceData() {
+    const canReadParties = hasPermission("parties") || hasPermission("sales") || hasPermission("purchase");
+    const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
+    const canVoucher = hasPermission("sales") || hasPermission("purchase");
     await Promise.all([
       loadDashboard(),
-      loadProducts(),
-      loadDraftInvoices(),
-      loadTransactions(),
-      loadDayBook(),
-      loadFinancialOverview(),
-      refreshAccountingReportsSafely()
+      canReadParties ? loadParties() : Promise.resolve(),
+      canReadProducts ? loadProducts() : Promise.resolve()
     ]);
-    await loadPartyLedger();
+    if (canVoucher) {
+      await loadInvoiceOptions();
+      if (!document.querySelector(".invoice-line") && !$("invoiceForm").hidden) addInvoiceLine();
+      await Promise.all([loadDraftInvoices(), loadTransactions()]);
+    }
+    if (hasPermission("reports")) {
+      await Promise.all([loadPartyLedger(), loadDayBook(), loadFinancialOverview(), refreshAccountingReportsSafely()]);
+    }
+  }
+
+  // Refresh permitted views after an accounting mutation.
+  async function refreshAfterAccountingMutation() {
+    const tasks = [loadDashboard()];
+    if (hasPermission("stock") || hasPermission("sales") || hasPermission("purchase")) tasks.push(loadProducts());
+    if (hasPermission("sales") || hasPermission("purchase")) tasks.push(loadDraftInvoices(), loadTransactions());
+    if (hasPermission("reports")) tasks.push(loadDayBook(), loadFinancialOverview(), refreshAccountingReportsSafely());
+    await Promise.all(tasks);
+    if (hasPermission("reports")) await loadPartyLedger();
   }
   function invoiceAmounts() {
     const lines = [...document.querySelectorAll('.invoice-line')].map(row => ({
@@ -497,7 +533,7 @@
       try {
         await loadBusinessContext();
         showApp();
-        await Promise.all([loadDashboard(), loadParties(), loadProducts()]); await loadInvoiceOptions(); if (!document.querySelector(".invoice-line")) addInvoiceLine(); await loadDraftInvoices(); await loadTransactions(); await loadPartyLedger(); await loadDayBook(); await loadFinancialOverview(); await refreshAccountingReportsSafely();
+        await loadWorkspaceData();
       } catch (e) { showLogin(e.message || "डेटा लोड नहीं हुआ।"); }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
@@ -511,15 +547,7 @@
           try {
             await loadBusinessContext();
             showApp();
-            await Promise.all([loadDashboard(),loadParties(),loadProducts()]);
-            await loadInvoiceOptions();
-            if (!document.querySelector(".invoice-line")) addInvoiceLine();
-            await loadDraftInvoices();
-            await loadTransactions();
-            await loadPartyLedger();
-            await loadDayBook();
-            await loadFinancialOverview();
-            await refreshAccountingReportsSafely();
+            await loadWorkspaceData();
           } catch (e) {
             showLogin(e.message || "डेटा लोड नहीं हुआ।");
           }
@@ -700,6 +728,15 @@
 
   // Tally-style page navigation: show one module at a time.
   function showPage(id, updateHash = true) {
+    const allowed = {
+      gateway: true, dashboardPage: true,
+      masters: hasPermission("parties") || hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
+      billing: hasPermission("sales") || hasPermission("purchase"),
+      accounts: hasPermission("sales") || hasPermission("purchase"),
+      ledger: hasPermission("reports"), daybook: hasPermission("reports"),
+      reports: hasPermission("reports"), accountingReports: hasPermission("reports")
+    };
+    if (!$(id) || allowed[id] === false) id = "gateway";
     const target = $(id);
     if (!target) return;
     document.querySelectorAll("#appView > section").forEach(section => {
