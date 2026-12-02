@@ -10,6 +10,7 @@
   let currentPermissions = {};
   let partiesCache = [];
   let productsCache = [];
+  let accountingAccountsCache = [];
 
   // UI checks are convenience only; Supabase RLS/RPC remains the security boundary.
   const hasPermission = (key) => currentRole === "admin" || currentPermissions[key] === true;
@@ -88,6 +89,7 @@
       masters: canReadParties || canReadProducts,
       billing: canVoucher,
       accounts: canVoucher,
+      voucherBook: hasPermission("vouchers"),
       ledger: can("reports") && canReadParties,
       daybook: canViewOperationalReports,
       reports: canViewOperationalReports,
@@ -570,6 +572,11 @@
       if (!document.querySelector(".invoice-line") && !$("invoiceForm").hidden) addInvoiceLine();
       await Promise.all([loadDraftInvoices(), loadTransactions()]);
     }
+    if (hasPermission("vouchers")) {
+      await loadAccountingVoucherMasters();
+      await loadAccountingVouchers();
+      if (!document.querySelector(".accounting-voucher-line")) addAccountingVoucherLine();
+    }
     if (hasPermission("reports")) {
       const reportTasks = [refreshAccountingReportsSafely()];
       if (canReadParties) reportTasks.push(loadPartyLedger());
@@ -583,6 +590,7 @@
     const tasks = [loadDashboard()];
     if (hasPermission("stock") || hasPermission("sales") || hasPermission("purchase")) tasks.push(loadProducts());
     if (hasPermission("sales") || hasPermission("purchase")) tasks.push(loadDraftInvoices(), loadTransactions());
+    if (hasPermission("vouchers")) tasks.push(loadAccountingVouchers());
     if (hasPermission("reports")) {
       tasks.push(refreshAccountingReportsSafely());
       if (hasPermission("sales") || hasPermission("purchase")) tasks.push(loadDayBook(), loadFinancialOverview());
@@ -590,6 +598,104 @@
     await Promise.all(tasks);
     if (hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase"))) await loadPartyLedger();
   }
+
+  // New accounting voucher engine. Posting is atomic and validated by a database RPC.
+  async function loadAccountingVoucherMasters() {
+    const { data, error } = await client.from("accounts")
+      .select("id,account_code,account_name,account_type")
+      .eq("owner_id", businessOwnerId)
+      .order("account_code", { ascending: true });
+    if (error) throw error;
+    accountingAccountsCache = data || [];
+    document.querySelectorAll(".accounting-voucher-account").forEach(select => {
+      const selected = select.value;
+      select.innerHTML = '<option value="">Ledger चुनें</option>' + accountingAccountsCache
+        .map(a => '<option value="' + a.id + '">' + escapeHtml(a.account_code + " · " + a.account_name) + '</option>').join("");
+      select.value = selected;
+    });
+  }
+  function addAccountingVoucherLine() {
+    const row = document.createElement("div");
+    row.className = "invoice-line form-row accounting-voucher-line";
+    const options = '<option value="">Ledger चुनें</option>' + accountingAccountsCache
+      .map(a => '<option value="' + a.id + '">' + escapeHtml(a.account_code + " · " + a.account_name) + '</option>').join("");
+    row.innerHTML = '<div><label>Ledger *</label><select class="accounting-voucher-account" required>' + options + '</select></div>' +
+      '<div><label>Debit (₹)</label><input class="accounting-voucher-debit" type="number" min="0" step="0.01" value="0"></div>' +
+      '<div><label>Credit (₹)</label><input class="accounting-voucher-credit" type="number" min="0" step="0.01" value="0"></div>' +
+      '<div><label>Memo</label><input class="accounting-voucher-memo" maxlength="160" placeholder="विवरण"></div>' +
+      '<div><label>&nbsp;</label><button type="button" class="table-action remove-accounting-voucher-line">हटाएँ</button></div>';
+    $("accountingVoucherLines").appendChild(row);
+    row.querySelectorAll("input").forEach(input => input.addEventListener("input", updateAccountingVoucherTotals));
+    row.querySelector(".remove-accounting-voucher-line").addEventListener("click", () => {
+      if (document.querySelectorAll(".accounting-voucher-line").length <= 2) return alert("कम से कम दो Ledger lines जरूरी हैं।");
+      row.remove(); updateAccountingVoucherTotals();
+    });
+    updateAccountingVoucherTotals();
+  }
+  function readAccountingVoucherLines() {
+    return [...document.querySelectorAll(".accounting-voucher-line")].map(row => ({
+      account_id: row.querySelector(".accounting-voucher-account").value,
+      debit: Number(row.querySelector(".accounting-voucher-debit").value || 0),
+      credit: Number(row.querySelector(".accounting-voucher-credit").value || 0),
+      memo: row.querySelector(".accounting-voucher-memo").value.trim() || null
+    }));
+  }
+  function updateAccountingVoucherTotals() {
+    const lines = readAccountingVoucherLines();
+    const debit = Number(lines.reduce((sum, line) => sum + line.debit, 0).toFixed(2));
+    const credit = Number(lines.reduce((sum, line) => sum + line.credit, 0).toFixed(2));
+    $("accountingVoucherDebit").textContent = money(debit);
+    $("accountingVoucherCredit").textContent = money(credit);
+    $("accountingVoucherDifference").textContent = money(Math.abs(debit - credit));
+    return { debit, credit, difference: Number(Math.abs(debit - credit).toFixed(2)) };
+  }
+  async function loadAccountingVouchers() {
+    const { data, error } = await client.from("accounting_vouchers")
+      .select("id,voucher_no,voucher_type,voucher_date,narration,total_debit,total_credit,status")
+      .eq("owner_id", businessOwnerId)
+      .order("voucher_date", { ascending: false }).order("created_at", { ascending: false }).limit(100);
+    if (error) throw error;
+    $("accountingVoucherRows").innerHTML = data?.length ? data.map(v => '<tr><td>' + escapeHtml(v.voucher_date) +
+      '</td><td><strong>' + escapeHtml(v.voucher_no) + '</strong></td><td>' + escapeHtml(v.voucher_type.toUpperCase()) +
+      '</td><td>' + escapeHtml(v.narration || "—") + '</td><td>' + money(v.total_debit) +
+      '</td><td>' + money(v.total_credit) + '</td><td>' + escapeHtml(v.status) + '</td></tr>').join("") :
+      '<tr><td colspan="7">अभी कोई Accounting Voucher नहीं है।</td></tr>';
+  }
+  async function saveAccountingVoucher(event) {
+    event.preventDefault();
+    if (!hasPermission("vouchers")) return setMessage("accountingVoucherMessage", "आपको Accounting Voucher बनाने की अनुमति नहीं है।", true);
+    const lines = readAccountingVoucherLines();
+    const totals = updateAccountingVoucherTotals();
+    if (lines.length < 2 || lines.some(line => !line.account_id || line.debit < 0 || line.credit < 0 ||
+        (line.debit > 0 && line.credit > 0) || (line.debit === 0 && line.credit === 0))) {
+      return setMessage("accountingVoucherMessage", "हर Ledger line में Ledger चुनें और Debit या Credit में केवल एक सकारात्मक राशि भरें।", true);
+    }
+    if (totals.debit <= 0 || totals.difference > 0.009) {
+      return setMessage("accountingVoucherMessage", "Voucher Post नहीं हुआ: कुल Debit और Credit बराबर होने चाहिए।", true);
+    }
+    const payload = {
+      p_owner_id: businessOwnerId,
+      p_voucher_no: $("accountingVoucherNo").value.trim(),
+      p_voucher_type: $("accountingVoucherType").value,
+      p_voucher_date: $("accountingVoucherDate").value,
+      p_narration: $("accountingVoucherNarration").value.trim() || null,
+      p_lines: lines
+    };
+    setMessage("accountingVoucherMessage", "Voucher validate और post हो रहा है…");
+    const { data, error } = await client.rpc("create_om_accounting_voucher", payload);
+    if (error) return setMessage("accountingVoucherMessage", "Voucher Post नहीं हुआ: " + error.message, true);
+    $("accountingVoucherForm").reset();
+    $("accountingVoucherDate").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,10);
+    $("accountingVoucherLines").innerHTML = "";
+    addAccountingVoucherLine(); addAccountingVoucherLine();
+    try {
+      await Promise.all([loadAccountingVouchers(), refreshAccountingReportsSafely()]);
+      setMessage("accountingVoucherMessage", "Voucher " + (data?.voucher_no || payload.p_voucher_no) + " सफलतापूर्वक Posted हुआ।");
+    } catch (refreshError) {
+      setMessage("accountingVoucherMessage", "Voucher Posted हुआ, लेकिन reports refresh नहीं हुईं: " + refreshError.message, true);
+    }
+  }
+
   function invoiceAmounts() {
     const lines = [...document.querySelectorAll('.invoice-line')].map(row => ({
       productId: row.querySelector('.line-product').value,
@@ -630,7 +736,7 @@
   }
 
 
-  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines"];
+  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines","accounting_vouchers","accounting_voucher_lines"];
   const BACKUP_BUCKET = "om-traders-backups";
   const backupDateStamp = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
   async function collectBusinessBackup() {
@@ -697,6 +803,7 @@
     const now = new Date();
     $("invoiceDate").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
     $("transactionDate").value = $("invoiceDate").value;
+    $("accountingVoucherDate").value = $("invoiceDate").value;
     $("gstReturnTo").value = $("invoiceDate").value;
     $("gstReturnFrom").value = $("invoiceDate").value.slice(0,7)+"-01";
     const today = $("invoiceDate").value;
@@ -823,6 +930,9 @@
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
+  $("accountingVoucherForm").addEventListener("submit", saveAccountingVoucher);
+  $("addAccountingVoucherLine").addEventListener("click", addAccountingVoucherLine);
+  $("refreshAccountingVouchers").addEventListener("click", () => loadAccountingVouchers().catch(e => setMessage("accountingVoucherMessage", e.message, true)));
   $("backupNowButton").addEventListener("click",()=>runBusinessBackup({download:true}).catch(e=>setMessage("backupMessage",e.message,true)));
   $("backupRestoreFile").addEventListener("change",e=>restoreBusinessBackup(e.target.files?.[0]).catch(err=>setMessage("backupMessage","Restore विफल: "+err.message,true)).finally(()=>{e.target.value="";}));
   $("backupHistoryRefresh").addEventListener("click",()=>loadBackupHistory().catch(e=>setMessage("backupMessage",e.message,true)));
@@ -902,6 +1012,7 @@
 
     switch (key) {
       case "escape": event.preventDefault(); go("gateway"); break;
+      case "f7": if (can("vouchers")) { event.preventDefault(); go("voucherBook", "accountingVoucherNo"); } break;
       case "f8": event.preventDefault(); chooseInvoice("sale"); break;
       case "f9": event.preventDefault(); chooseInvoice("purchase"); break;
       case "f5": event.preventDefault(); chooseTransaction("payment"); break;
@@ -926,6 +1037,7 @@
       masters: hasPermission("parties") || hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
       billing: hasPermission("sales") || hasPermission("purchase"),
       accounts: hasPermission("sales") || hasPermission("purchase"),
+      voucherBook: hasPermission("vouchers"),
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
       daybook: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
       reports: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
@@ -960,6 +1072,7 @@
     const id = link.getAttribute("href").slice(1);
     if (["ledger","daybook","reports","accountingReports","gstReturns"].includes(id) &&
         !(currentRole === "admin" || currentPermissions.reports === true)) return;
+    if (id === "voucherBook" && !hasPermission("vouchers")) return;
     event.preventDefault();
     showPage(id);
   });
