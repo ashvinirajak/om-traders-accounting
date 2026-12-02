@@ -504,7 +504,7 @@
       const taxable=parseMoney(get("taxable_value"));
       const raw=get("itc_eligible").toLowerCase();
       const eligible=["yes","y","true","1","eligible"].includes(raw)?true:["no","n","false","0","ineligible"].includes(raw)?false:null;
-      return {row:n+2,gstin:get("supplier_gstin").toUpperCase().replace(/\\s/g,""),invoice:get("invoice_no"),key:normalizeInvoiceKey(get("invoice_no")),date:get("invoice_date"),taxable,tax,eligible,numericValid};
+      return {row:n+2,gstin:get("supplier_gstin").toUpperCase().replace(/\\s/g,""),invoice:get("invoice_no"),key:normalizeInvoiceKey(get("invoice_no")),date:get("invoice_date"),taxable,igst:parseMoney(get("igst")),cgst:parseMoney(get("cgst")),sgst:parseMoney(get("sgst")),cess:idx.cess===undefined?0:parseMoney(get("cess")),tax,eligible,numericValid};
     }).filter(x=>x.gstin||x.invoice);
     const books=gstReturnData.purchases, byKey=new Map();
     for(const b of books){const k=(b.gstin||"").toUpperCase()+"|"+normalizeInvoiceKey(b.invoice);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(b);}
@@ -526,6 +526,20 @@
     $("gstr2bRows").innerHTML=compared.length?compared.map(x=>"<tr><td>"+escapeHtml(x.gstin)+"</td><td>"+escapeHtml(x.invoice)+"</td><td>"+money(x.tax)+"</td><td>"+(x.book?money(x.book.tax):"—")+"</td><td>"+escapeHtml(x.status)+"</td><td>"+escapeHtml(x.flag)+"</td></tr>").join(""):'<tr><td colspan="6">कोई valid invoice row नहीं मिली।</td></tr>';
     gstReturnData.gstr2b=compared;
     setMessage("gstr2bMessage","GSTR-2B reconciliation पूरी: "+matched+" matched, "+mismatch+" mismatch/missing। Eligible ITC केवल matched और CSV में explicitly eligible mark invoices का provisional total है।");
+  }
+
+  function exportGstr2bReconciliationCsv(){
+    const rows=gstReturnData?.gstr2b;
+    if(!rows?.length)return setMessage("gstr2bMessage","पहले GSTR-2B CSV upload करके reconciliation बनाएं।",true);
+    const matrix=[["CSV Row","Supplier GSTIN","Invoice No","2B Invoice Date","2B Taxable Value","2B IGST","2B CGST","2B SGST","2B Cess","2B Total Tax","Books Invoice Date","Books Taxable Value","Books GST Total","Tax Difference","Match Status","ITC Flag","Provisional ITC"]];
+    for(const x of rows){
+      const book=x.book||{};
+      const diff=x.book?Number((x.tax-Number(x.book.tax||0)).toFixed(2)):"";
+      const provisional=x.status==="Matched"&&x.eligible===true?x.tax:0;
+      matrix.push([x.row,x.gstin,x.invoice,x.date,x.taxable,x.igst,x.cgst,x.sgst,x.cess,x.tax,book.date||"",book.taxable??"",book.tax??"",diff,x.status,x.flag,provisional]);
+    }
+    downloadGstCsv("OMT-GSTR2B-Reconciliation-"+gstReturnData.from+"-"+gstReturnData.to+".csv",matrix);
+    setMessage("gstr2bMessage","GSTR-2B reconciliation CSV report तैयार है। ITC राशि provisional है; final eligibility की जाँच जरूरी है।");
   }
 
   async function refreshMasters() {
@@ -736,7 +750,7 @@
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
   $("downloadGstr2bTemplate").addEventListener("click",downloadGstr2bTemplate);
-  $("gstr2bUpload").addEventListener("change",e=>importGstr2bCsv(e.target.files?.[0]).catch(err=>setMessage("gstr2bMessage","GSTR-2B CSV import नहीं हुआ: "+err.message,true)));
+  $("gstr2bUpload").addEventListener("change",e=>importGstr2bCsv(e.target.files?.[0]).catch(err=>setMessage("gstr2bMessage","GSTR-2B CSV import नहीं हुआ: "+err.message,true)));\n  $("exportGstr2bReconciliation").addEventListener("click",exportGstr2bReconciliationCsv);
   $("buildGstReturns").addEventListener("click",()=>buildGstReturnSummary().catch(e=>setMessage("gstReturnMessage","GST Return डेटा लोड नहीं हुआ: "+e.message,true)));
   $("exportGstr1").addEventListener("click",exportGstr1Csv);
   $("exportGstr3b").addEventListener("click",exportGstr3bCsv);
