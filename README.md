@@ -63,6 +63,9 @@ These SQL files are committed to GitHub; GitHub Pages does **not** apply them to
 - Summarizes posted sales and purchase invoices for a selected date range and exports working CSV reports.
 - Supply classification uses seller and buyer GSTIN state codes when both are present; otherwise the row is marked unverified.
 - Purchase GST is only an ITC candidate. Reconcile with GSTR-2B and check eligibility, reverse charge, blocked credits, place of supply, credit/debit notes and adjustments before filing.
+- GSTR-2B reconciliation accepts the documented CSV template headers: `supplier_gstin`, `invoice_no`, `invoice_date` (YYYY-MM-DD), `taxable_value`, `igst`, `cgst`, `sgst`, optional `cess`, and `itc_eligible` (`yes`/`no`). It compares supplier GSTIN, normalized invoice number, invoice date and total tax against posted purchase invoices.
+- The `itc_eligible` field is a user-declared review flag, not an automatic legal eligibility determination. Only matched invoices explicitly marked `yes` are shown as provisional ITC; all statutory eligibility checks remain manual.
+- The importer does not parse the GST Portal original Excel/JSON download. Convert/map its data to the supplied CSV template first.
 - CSV exports are not GSTN portal JSON. Direct filing requires an authorized GSTN/GSP/ASP integration.
 
 ## Validation status
