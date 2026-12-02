@@ -33,7 +33,7 @@
         <div class="brand-lockup"><div class="brand-mark small">OM</div><div><strong>OM TRADERS</strong><small>Online Accounting</small></div></div>
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a></nav>
 
       <section class="gateway-panel" id="gateway">
         <div class="gateway-heading"><div><span>GATEWAY OF TALLY</span><h2>OM TRADERS</h2><small>Accounting • Inventory • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
@@ -43,6 +43,7 @@
             <a href="#billing"><kbd>F9</kbd><span><b>Purchase</b><small>Purchase Bill दर्ज करें</small></span><i>›</i></a>
             <a href="#accounts"><kbd>F5</kbd><span><b>Payment</b><small>Supplier को भुगतान</small></span><i>›</i></a>
             <a href="#accounts"><kbd>F6</kbd><span><b>Receipt</b><small>Customer से राशि प्राप्त</small></span><i>›</i></a>
+            <a href="#voucherBook"><kbd>F7</kbd><span><b>Journal / Contra</b><small>Double-entry accounting voucher</small></span><i>›</i></a>
           </div>
           <div class="gateway-group"><h3>MASTERS & INVENTORY</h3>
             <a href="#masters"><kbd>F4</kbd><span><b>Party / Ledger</b><small>Customer और Supplier</small></span><i>›</i></a>
@@ -240,6 +241,30 @@
           <p class="hint">ITC eligibility केवल uploaded CSV के itc_eligible flag से provisional दिखाई जाती है। Section 16/17, business use, tax invoice, receipt of goods/services, supplier compliance, payment timelines, blocked credits, reverse charge और GSTR-2B की पूरी जाँच जरूरी है।</p>
         </article>
         <article class="panel"><h3>Filing Checklist</h3><ul><li>Seller GSTIN और return period सत्यापित करें।</li><li>GSTR-1 में B2B/B2C तथा interstate/intrastate classification जाँचें।</li><li>Purchase ITC को GSTR-2B से reconcile करें।</li><li>Portal पर final preview जाँचकर ही submit/file करें।</li></ul><p class="hint">यह तैयारी और CSV सारांश है, GST Portal पर direct filing या official GSTN JSON upload नहीं। Direct filing अधिकृत GSTN/GSP/ASP integration से ही जोड़ी जाएगी।</p></article>
+      </section>
+
+      <section class="workspace" id="voucherBook">
+        <div class="section-heading"><div><p class="eyebrow">ACCOUNTING VOUCHERS</p><h2>Journal • Contra • Payment • Receipt</h2></div><span class="muted">Balanced double-entry posting</span></div>
+        <article class="panel">
+          <form id="accountingVoucherForm" class="invoice-form">
+            <div class="form-row">
+              <div><label for="accountingVoucherType">Voucher Type</label><select id="accountingVoucherType"><option value="journal">Journal</option><option value="contra">Contra</option><option value="payment">Payment</option><option value="receipt">Receipt</option></select></div>
+              <div><label for="accountingVoucherNo">Voucher No. *</label><input id="accountingVoucherNo" maxlength="50" required placeholder="जैसे JV-001"></div>
+              <div><label for="accountingVoucherDate">Date *</label><input id="accountingVoucherDate" type="date" required></div>
+            </div>
+            <label for="accountingVoucherNarration">Narration</label><input id="accountingVoucherNarration" maxlength="500" placeholder="लेन-देन का विवरण">
+            <div class="panel-heading"><h3>Ledger Entries</h3><button id="addAccountingVoucherLine" class="secondary" type="button">+ Add Ledger</button></div>
+            <div id="accountingVoucherLines" class="invoice-lines"></div>
+            <div class="invoice-total"><span>Total Debit: <strong id="accountingVoucherDebit">₹0.00</strong></span><span>Total Credit: <strong id="accountingVoucherCredit">₹0.00</strong></span><span>Difference: <strong id="accountingVoucherDifference">₹0.00</strong></span></div>
+            <button class="primary" type="submit">Save & Post Voucher</button>
+            <p id="accountingVoucherMessage" class="message" role="status"></p>
+            <p class="hint">कम से कम दो Ledger lines जरूरी हैं। Debit और Credit बराबर होने पर ही Voucher Post होगा। Posted Voucher सीधे edit/delete नहीं होगा; correction के लिए future reversal workflow जोड़ा जाएगा।</p>
+          </form>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h3>Voucher Register</h3><button id="refreshAccountingVouchers" class="secondary" type="button">Refresh</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Narration</th><th>Debit ₹</th><th>Credit ₹</th><th>Status</th></tr></thead><tbody id="accountingVoucherRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+        </article>
       </section>
       <section class="workspace" id="backups">
         <div class="section-heading"><div><p class="eyebrow">DATA PROTECTION</p><h2>Backup & Restore</h2></div><span class="muted">Owner / Admin only</span></div>
