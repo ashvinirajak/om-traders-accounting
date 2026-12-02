@@ -219,12 +219,13 @@
       : taxMode === "inter" ? '<th colspan="2">IGST</th>' : '<th colspan="2">GST (State not verified)</th>';
     const itemList = inv.invoice_items || [];
     const itemBaseTotal = itemList.reduce((sum,item)=>sum+Number(item.amount||0),0);
-    let discountAllocated = 0, cgstTotal = 0, sgstTotal = 0, igstTotal = 0, unknownGstTotal = 0;
+    let discountAllocated = 0, cumulativeItemBase = 0, cgstTotal = 0, sgstTotal = 0, igstTotal = 0, unknownGstTotal = 0;
     const rows = itemList.map((item,i) => {
       const base = Number(item.amount||0), rate = Number(item.gst_percent||0);
+      cumulativeItemBase += base;
       const lineDiscount = i === itemList.length-1
         ? Number((discount-discountAllocated).toFixed(2))
-        : (itemBaseTotal ? Number((discount*base/itemBaseTotal).toFixed(2)) : 0);
+        : (itemBaseTotal ? Number((discount*cumulativeItemBase/itemBaseTotal).toFixed(2))-discountAllocated : 0);
       discountAllocated += lineDiscount;
       const taxable = Math.max(0,Number((base-lineDiscount).toFixed(2)));
       const tax = Number((taxable*rate/100).toFixed(2));
@@ -448,11 +449,12 @@
     const subtotal = Number(lines.reduce((sum,line)=>sum+line.amount,0).toFixed(2));
     const discount = Number($('invoiceDiscount').value || 0);
     const appliedDiscount = Math.min(Math.max(discount,0),subtotal);
-    let allocated = 0;
+    let allocated = 0, cumulativeBase = 0;
     const taxableLines = lines.map((line,index) => {
+      cumulativeBase += line.amount;
       const lineDiscount = index === lines.length-1
         ? Number((appliedDiscount-allocated).toFixed(2))
-        : (subtotal ? Number((appliedDiscount*line.amount/subtotal).toFixed(2)) : 0);
+        : (subtotal ? Number((appliedDiscount*cumulativeBase/subtotal).toFixed(2))-allocated : 0);
       allocated += lineDiscount;
       const taxable = Math.max(0,Number((line.amount-lineDiscount).toFixed(2)));
       const tax = Number((taxable*line.gst/100).toFixed(2));
@@ -587,7 +589,7 @@
     event.preventDefault(); if(!currentUser)return;
     if (!hasPermission($("invoiceType").value === "sale" ? "sales" : "purchase")) return setMessage("invoiceMessage", "इस प्रकार का Invoice बनाने की अनुमति नहीं है。", true);
     const v=invoiceAmounts(), invoiceNo=$('invoiceNumber').value.trim();
-    if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal+v.tax)
+    if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal)
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
     setMessage('invoiceMessage','Multi-item Draft सेव हो रहा है…');
     const header={owner_id:businessOwnerId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
