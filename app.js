@@ -34,7 +34,8 @@
     $("appView").classList.remove("hidden");
     $("userEmail").textContent = currentUser?.email || "";
     const requestedPage = location.hash.slice(1);
-    showPage($(requestedPage) ? requestedPage : "gateway", !$(requestedPage));
+    const initialPage = requestedPage === "dashboardStats" ? "dashboardPage" : requestedPage;
+    showPage($(initialPage) ? initialPage : "gateway", !$(initialPage));
   }
 
   // Resolve the signed-in user's business. All accounting rows belong to owner_id,
@@ -703,10 +704,8 @@
     if (!target) return;
     document.querySelectorAll("#appView > section").forEach(section => {
       section.classList.add("page-screen");
-      section.classList.toggle("is-active", section.id === id ||
-        (id === "dashboard" && section.id === "dashboardStats"));
+      section.classList.toggle("is-active", section.id === id);
     });
-    if (id === "dashboardStats") $("dashboard")?.classList.add("is-active");
     document.querySelectorAll(".tally-menu a").forEach(link => {
       const active = link.getAttribute("href") === "#" + id;
       link.classList.toggle("active", active);
