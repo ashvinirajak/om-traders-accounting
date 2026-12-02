@@ -210,11 +210,43 @@
     const taxableTotal = Number(inv.subtotal || 0), gstTotal = Number(inv.tax_amount || 0);
     const discount = Number(inv.discount || 0), grandTotal = Number(inv.total_amount || 0);
     const adjustment = Math.round((grandTotal-taxableTotal-gstTotal+discount)*100)/100;
-    const rows = (inv.invoice_items || []).map((item,i) => {
-      const taxable=Number(item.amount||0), rate=Number(item.gst_percent||0);
-      const halfTax=(Math.round(taxable*rate)/100)/2;
-      return '<tr><td class="c">'+(i+1)+'</td><td><b>'+escapeHtml(item.description||item.products?.name||'')+'</b></td><td class="c">'+escapeHtml(item.products?.hsn_code||'—')+'</td><td class="n">'+Number(item.quantity).toLocaleString('en-IN')+'<small>'+escapeHtml(item.products?.unit||'')+'</small></td><td class="n">'+Number(item.rate).toFixed(2)+'</td><td class="c">'+(rate/2).toFixed(2)+'%</td><td class="n">'+halfTax.toFixed(2)+'</td><td class="c">'+(rate/2).toFixed(2)+'%</td><td class="n">'+halfTax.toFixed(2)+'</td><td class="n">'+(taxable+halfTax*2).toFixed(2)+'</td></tr>';
+    const sellerState = String(biz?.gstin || "").trim().slice(0,2);
+    const buyerState = String(party.gstin || "").trim().slice(0,2);
+    const taxMode = /^\d{2}$/.test(sellerState) && /^\d{2}$/.test(buyerState)
+      ? (sellerState === buyerState ? "intra" : "inter") : "unknown";
+    const taxHeaders = taxMode === "intra"
+      ? '<th colspan="2">CGST</th><th colspan="2">SGST</th>'
+      : taxMode === "inter" ? '<th colspan="2">IGST</th>' : '<th colspan="2">GST (State not verified)</th>';
+    const itemList = inv.invoice_items || [];
+    const itemBaseTotal = itemList.reduce((sum,item)=>sum+Number(item.amount||0),0);
+    let discountAllocated = 0, cgstTotal = 0, sgstTotal = 0, igstTotal = 0, unknownGstTotal = 0;
+    const rows = itemList.map((item,i) => {
+      const base = Number(item.amount||0), rate = Number(item.gst_percent||0);
+      const lineDiscount = i === itemList.length-1
+        ? Number((discount-discountAllocated).toFixed(2))
+        : (itemBaseTotal ? Number((discount*base/itemBaseTotal).toFixed(2)) : 0);
+      discountAllocated += lineDiscount;
+      const taxable = Math.max(0,Number((base-lineDiscount).toFixed(2)));
+      const tax = Number((taxable*rate/100).toFixed(2));
+      let taxCells = "";
+      if (taxMode === "intra") {
+        const cgst = Number((tax/2).toFixed(2)), sgst = Number((tax-cgst).toFixed(2));
+        cgstTotal += cgst; sgstTotal += sgst;
+        taxCells = '<td class="c">'+(rate/2).toFixed(2)+'%</td><td class="n">'+cgst.toFixed(2)+'</td><td class="c">'+(rate/2).toFixed(2)+'%</td><td class="n">'+sgst.toFixed(2)+'</td>';
+      } else if (taxMode === "inter") {
+        igstTotal += tax;
+        taxCells = '<td class="c">'+rate.toFixed(2)+'%</td><td class="n">'+tax.toFixed(2)+'</td>';
+      } else {
+        unknownGstTotal += tax;
+        taxCells = '<td class="c">'+rate.toFixed(2)+'%</td><td class="n">'+tax.toFixed(2)+'</td>';
+      }
+      return '<tr><td class="c">'+(i+1)+'</td><td><b>'+escapeHtml(item.description||item.products?.name||'')+'</b></td><td class="c">'+escapeHtml(item.products?.hsn_code||'—')+'</td><td class="n">'+Number(item.quantity).toLocaleString('en-IN')+'<small>'+escapeHtml(item.products?.unit||'')+'</small></td><td class="n">'+Number(item.rate).toFixed(2)+'</td>'+taxCells+'<td class="n">'+(taxable+tax).toFixed(2)+'</td></tr>';
     }).join("");
+    const taxTotalsHtml = taxMode === "intra"
+      ? '<div class="tr"><span>CGST</span><b>'+cgstTotal.toFixed(2)+'</b></div><div class="tr"><span>SGST</span><b>'+sgstTotal.toFixed(2)+'</b></div>'
+      : taxMode === "inter"
+        ? '<div class="tr"><span>IGST</span><b>'+igstTotal.toFixed(2)+'</b></div>'
+        : '<div class="tr"><span>GST (State not verified)</span><b>'+unknownGstTotal.toFixed(2)+'</b></div>';
     const title=inv.invoice_type==="sale"?"TAX INVOICE":"PURCHASE BILL";
     const html='<!doctype html><html><head><meta charset="utf-8"><title>'+title+' '+escapeHtml(inv.invoice_no)+'</title><style>'+
       '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#171717;margin:0}.sheet{border:1px solid #888;min-height:270mm}'+
@@ -228,9 +260,9 @@
       '<div class="title"><h2>'+title+'</h2><b># : '+escapeHtml(inv.invoice_no)+'</b></div></div><div class="meta"><div><div class="mr"><span>Invoice Date</span><b>:</b><strong>'+escapeHtml(inv.invoice_date||'')+'</strong></div><div class="mr"><span>Terms</span><b>:</b><strong>Due on Receipt</strong></div><div class="mr"><span>Due Date</span><b>:</b><strong>'+escapeHtml(inv.due_date||inv.invoice_date||'')+'</strong></div></div>'+
       '<div><div class="mr"><span>Place Of Supply</span><b>:</b><strong>'+escapeHtml(party.address||'—')+'</strong></div></div></div><div class="label">'+(inv.invoice_type==="sale"?"Bill To":"Supplier")+'</div>'+
       '<div class="bill"><b>'+escapeHtml(party.name||'')+'</b><p>'+escapeHtml(party.address||'')+'</p><p>GSTIN: '+escapeHtml(party.gstin||'—')+'</p><p>'+escapeHtml(party.phone||'')+'</p></div>'+
-      '<table><thead><tr><th rowspan="2">#</th><th rowspan="2">Item &amp; Description</th><th rowspan="2">HSN/SAC</th><th rowspan="2">Qty</th><th rowspan="2">Rate</th><th colspan="2">CGST</th><th colspan="2">SGST</th><th rowspan="2">Amount</th></tr><tr><th>%</th><th>Amt</th><th>%</th><th>Amt</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<table><thead><tr><th rowspan="2">#</th><th rowspan="2">Item &amp; Description</th><th rowspan="2">HSN/SAC</th><th rowspan="2">Qty</th><th rowspan="2">Rate</th>'+taxHeaders+'<th rowspan="2">Amount</th></tr><tr><th>%</th><th>Amt</th>'+(taxMode==="intra"?'<th>%</th><th>Amt</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>'+
       '<div class="bottom"><div class="notes"><b>Total In Words</b><p class="words">Indian Rupee '+grandTotal.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})+' Only</p><b>Notes</b><p>Thanks for your business.</p></div><div class="totals">'+
-      '<div class="tr"><span>Sub Total</span><b>'+taxableTotal.toFixed(2)+'</b></div><div class="tr"><span>CGST</span><b>'+(gstTotal/2).toFixed(2)+'</b></div><div class="tr"><span>SGST</span><b>'+(gstTotal/2).toFixed(2)+'</b></div>'+
+      '<div class="tr"><span>Sub Total</span><b>'+taxableTotal.toFixed(2)+'</b></div>'+taxTotalsHtml+
       (discount?'<div class="tr"><span>Discount</span><b>(-) '+discount.toFixed(2)+'</b></div>':'')+(adjustment?'<div class="tr"><span>Adjustment</span><b>'+adjustment.toFixed(2)+'</b></div>':'')+
       '<div class="tr grand"><b>Total</b><strong>₹'+grandTotal.toFixed(2)+'</strong></div><div class="tr"><span>Payment Made</span><b>0.00</b></div><div class="tr balance"><b>Balance Due</b><strong>₹'+grandTotal.toFixed(2)+'</strong></div></div></div>'+
       '<div class="sign"><div>For '+escapeHtml(businessName)+'<br><br><br><b>Authorized Signature</b></div></div></div><script>window.onload=()=>window.print();<\/script></body></html>';
@@ -412,13 +444,26 @@
       qty: Number(row.querySelector('.line-qty').value || 0),
       rate: Number(row.querySelector('.line-rate').value || 0),
       gst: Number(row.querySelector('.line-gst').value || 0)
-    }));
-    const subtotal = Math.round(lines.reduce((s,x)=>s+x.qty*x.rate,0)*100)/100;
-    const tax = Math.round(lines.reduce((s,x)=>s+x.qty*x.rate*x.gst/100,0)*100)/100;
+    })).map(line => ({...line, amount: Number((line.qty * line.rate).toFixed(2))}));
+    const subtotal = Number(lines.reduce((sum,line)=>sum+line.amount,0).toFixed(2));
     const discount = Number($('invoiceDiscount').value || 0);
-    const total = Math.round(Math.max(0,subtotal+tax-discount)*100)/100;
-    $('invoiceSubtotal').textContent=money(subtotal); $('invoiceTax').textContent=money(tax); $('invoiceGrandTotal').textContent=money(total);
-    return {lines,subtotal,tax,discount,total};
+    const appliedDiscount = Math.min(Math.max(discount,0),subtotal);
+    let allocated = 0;
+    const taxableLines = lines.map((line,index) => {
+      const lineDiscount = index === lines.length-1
+        ? Number((appliedDiscount-allocated).toFixed(2))
+        : (subtotal ? Number((appliedDiscount*line.amount/subtotal).toFixed(2)) : 0);
+      allocated += lineDiscount;
+      const taxable = Math.max(0,Number((line.amount-lineDiscount).toFixed(2)));
+      const tax = Number((taxable*line.gst/100).toFixed(2));
+      return {...line,lineDiscount,taxable,tax};
+    });
+    const tax = Number(taxableLines.reduce((sum,line)=>sum+line.tax,0).toFixed(2));
+    const total = Number(Math.max(0,subtotal+tax-appliedDiscount).toFixed(2));
+    $('invoiceSubtotal').textContent=money(subtotal);
+    $('invoiceTax').textContent=money(tax);
+    $('invoiceGrandTotal').textContent=money(total);
+    return {lines:taxableLines,subtotal,tax,discount,total};
   }
   function addInvoiceLine() {
     const row=document.createElement('div'); row.className='invoice-line form-row';
@@ -632,6 +677,7 @@
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     switch (key) {
+      case "escape": event.preventDefault(); go("gateway"); break;
       case "f8": event.preventDefault(); chooseInvoice("sale"); break;
       case "f9": event.preventDefault(); chooseInvoice("purchase"); break;
       case "f5": event.preventDefault(); chooseTransaction("payment"); break;
@@ -674,32 +720,6 @@
     const id = location.hash.slice(1);
     if (id && $(id)) showPage(id, false);
     else showPage("gateway", false);
-  });
-  // Tally-style keyboard shortcuts. Never hijack typing inside a form control.
-  document.addEventListener("keydown", event => {
-    const el = event.target;
-    const typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-    if (typing || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const key = event.key.toLowerCase();
-    const go = (page) => { event.preventDefault(); showPage(page); };
-    if (event.key === "Escape") return go("gateway");
-    if (event.key === "F8" || event.key === "F9") {
-      if (!hasPermission(event.key === "F8" ? "sales" : "purchase")) return;
-      $("invoiceType").value = event.key === "F8" ? "sale" : "purchase";
-      $("invoiceType").dispatchEvent(new Event("change"));
-      return go("billing");
-    }
-    if (event.key === "F5" || event.key === "F6") {
-      const permission = event.key === "F5" ? "purchase" : "sales";
-      if (!hasPermission(permission)) return;
-      $("transactionType").value = event.key === "F5" ? "payment" : "receipt";
-      $("transactionType").dispatchEvent(new Event("change"));
-      return go("accounts");
-    }
-    if (event.altKey && key === "l") return hasPermission("reports") && go("ledger");
-    if (key === "d") return hasPermission("reports") && go("daybook");
-    if (key === "b") return hasPermission("reports") && go("reports");
-    if (key === "r") return hasPermission("reports") && go("accountingReports");
   });
   document.addEventListener("click", event => {
     const link = event.target.closest('a[href^="#"]');
