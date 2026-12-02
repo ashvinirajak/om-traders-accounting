@@ -33,7 +33,7 @@
         <div class="brand-lockup"><div class="brand-mark small">OM</div><div><strong>OM TRADERS</strong><small>Online Accounting</small></div></div>
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a></nav>
 
       <section class="gateway-panel" id="gateway">
         <div class="gateway-heading"><div><span>GATEWAY OF TALLY</span><h2>OM TRADERS</h2><small>Accounting • Inventory • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
@@ -52,7 +52,7 @@
           <div class="gateway-group"><h3>REPORTS</h3>
             <a href="#daybook"><kbd>D</kbd><span><b>Day Book</b><small>दिनभर के लेन-देन</small></span><i>›</i></a>
             <a href="#reports"><kbd>B</kbd><span><b>Balance & Financial</b><small>Financial Overview</small></span><i>›</i></a>
-            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a>
+            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a><a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B</small></span><i>›</i></a>
           </div>
         </div>
         <div class="gateway-bottom"><span><b>Quick Start</b> — किसी विकल्प पर क्लिक करके काम शुरू करें</span><a href="#dashboardPage">Open Dashboard ›</a></div>
@@ -225,6 +225,13 @@
           <div class="table-wrap"><table><thead><tr><th>Account</th><th>Type</th><th>Amount ₹</th></tr></thead><tbody id="balanceSheetRows"><tr><td colspan="3">अभी रिपोर्ट उपलब्ध नहीं है।</td></tr></tbody></table></div>
           <p class="hint">पहला संस्करण invoice और receipt/payment journals बनाता है। GST returns, party opening balances, expense vouchers, capital entries, bank reconciliation और valuation adjustments अभी अलग चरण में हैं।</p>
         </article>
+      </section>
+      <section class="workspace" id="gstReturns">
+        <div class="section-heading"><div><p class="eyebrow">GST COMPLIANCE WORKSPACE</p><h2>GST Returns • GSTR-1 / GSTR-3B</h2></div><span class="muted">Posted invoices only</span></div>
+        <article class="panel"><div class="form-row"><div><label for="gstReturnFrom">Period From</label><input id="gstReturnFrom" type="date"></div><div><label for="gstReturnTo">Period To</label><input id="gstReturnTo" type="date"></div></div><div class="ledger-actions"><button id="buildGstReturns" class="primary" type="button">Return Summary बनाएं</button><button id="exportGstr1" class="secondary" type="button">GSTR-1 CSV</button><button id="exportGstr3b" class="secondary" type="button">GSTR-3B CSV</button></div><p id="gstReturnMessage" class="message" role="status">अवधि चुनकर Return Summary बनाएं।</p></article>
+        <article class="panel"><h3>GSTR-1 • Outward Supplies</h3><div class="stats-grid"><article class="stat-card"><span>Taxable Value</span><strong id="gstr1Taxable">₹0.00</strong></article><article class="stat-card"><span>Output GST</span><strong id="gstr1Tax">₹0.00</strong></article><article class="stat-card"><span>Invoices</span><strong id="gstr1Count">0</strong></article><article class="stat-card"><span>Unverified State</span><strong id="gstr1Unknown">0</strong></article></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>GSTIN</th><th>Taxable ₹</th><th>GST ₹</th><th>Supply</th></tr></thead><tbody id="gstr1Rows"><tr><td colspan="7">अभी रिपोर्ट नहीं बनी।</td></tr></tbody></table></div></article>
+        <article class="panel"><h3>GSTR-3B • Tax Liability & ITC</h3><div class="stats-grid"><article class="stat-card"><span>Outward Taxable</span><strong id="gstr3bOutward">₹0.00</strong></article><article class="stat-card"><span>Output GST</span><strong id="gstr3bOutput">₹0.00</strong></article><article class="stat-card"><span>Purchase GST (Indicative)</span><strong id="gstr3bItc">₹0.00</strong></article><article class="stat-card"><span>Net GST (Indicative)</span><strong id="gstr3bNet">₹0.00</strong></article></div><div class="table-wrap"><table><thead><tr><th>Section</th><th>Taxable ₹</th><th>IGST ₹</th><th>CGST ₹</th><th>SGST ₹</th><th>Unverified ₹</th></tr></thead><tbody id="gstr3bRows"><tr><td colspan="6">अभी रिपोर्ट नहीं बनी।</td></tr></tbody></table></div><p class="hint">Purchase GST केवल ITC candidate है, स्वतः eligible ITC नहीं। GSTR-2B, blocked credits, reverse charge, place-of-supply, credit/debit notes और adjustments मिलाए बिना इसे फाइल न करें।</p></article>
+        <article class="panel"><h3>Filing Checklist</h3><ul><li>Seller GSTIN और return period सत्यापित करें।</li><li>GSTR-1 में B2B/B2C तथा interstate/intrastate classification जाँचें।</li><li>Purchase ITC को GSTR-2B से reconcile करें।</li><li>Portal पर final preview जाँचकर ही submit/file करें।</li></ul><p class="hint">यह तैयारी और CSV सारांश है, GST Portal पर direct filing या official GSTN JSON upload नहीं। Direct filing अधिकृत GSTN/GSP/ASP integration से ही जोड़ी जाएगी।</p></article>
       </section>
       <section class="module-section">
         <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>अन्य Accounting Modules</h2></div><span class="muted">अगले चरण में</span></div>
