@@ -13,6 +13,7 @@ A responsive browser-based accounting workspace for OM TRADERS, built with HTML,
 - GST invoice / purchase bill print layout with CGST+SGST or IGST presentation when both GSTIN state codes are available
 - Party ledger, Payment / Receipt entry, outstanding summary and Day Book
 - Financial overview, Trial Balance, Profit & Loss and Balance Sheet from journal entries
+- GST Return preparation: posted-invoice GSTR-1 register, GSTR-3B tax summary, and CSV exports (not direct GST Portal filing)
 - Employee module visibility based on permissions
 
 ## Setup
@@ -56,6 +57,13 @@ These SQL files are committed to GitHub; GitHub Pages does **not** apply them to
 - Journal entries are created by database triggers when invoices and Payment / Receipt transactions are posted.
 - GST print presentation uses the seller and buyer GSTIN state codes to choose CGST + SGST or IGST. If the GSTIN state codes are unavailable, the printout labels the GST as state-unverified.
 - This application is not a substitute for professional tax review. Verify GST rates, HSN, place-of-supply rules, rounding, and statutory invoice requirements before official use.
+
+## GST Return preparation
+
+- Summarizes posted sales and purchase invoices for a selected date range and exports working CSV reports.
+- Supply classification uses seller and buyer GSTIN state codes when both are present; otherwise the row is marked unverified.
+- Purchase GST is only an ITC candidate. Reconcile with GSTR-2B and check eligibility, reverse charge, blocked credits, place of supply, credit/debit notes and adjustments before filing.
+- CSV exports are not GSTN portal JSON. Direct filing requires an authorized GSTN/GSP/ASP integration.
 
 ## Validation status
 
