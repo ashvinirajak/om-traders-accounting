@@ -650,17 +650,61 @@
     return { debit, credit, difference: Number(Math.abs(debit - credit).toFixed(2)) };
   }
   async function loadAccountingVouchers() {
-    const { data, error } = await client.from("accounting_vouchers")
-      .select("id,voucher_no,voucher_type,voucher_date,narration,total_debit,total_credit,status")
-      .eq("owner_id", businessOwnerId)
-      .order("voucher_date", { ascending: false }).order("created_at", { ascending: false }).limit(100);
-    if (error) throw error;
-    $("accountingVoucherRows").innerHTML = data?.length ? data.map(v => '<tr><td>' + escapeHtml(v.voucher_date) +
-      '</td><td><strong>' + escapeHtml(v.voucher_no) + '</strong></td><td>' + escapeHtml(v.voucher_type.toUpperCase()) +
-      '</td><td>' + escapeHtml(v.narration || "—") + '</td><td>' + money(v.total_debit) +
-      '</td><td>' + money(v.total_credit) + '</td><td>' + escapeHtml(v.status) + '</td></tr>').join("") :
-      '<tr><td colspan="7">अभी कोई Accounting Voucher नहीं है।</td></tr>';
+    // Keep legacy Sales/Purchase and Receipt/Payment posting paths intact.
+    // They already create journal_entries; this register surfaces them without
+    // writing duplicate entries into the new voucher tables.
+    const canSales = hasPermission("sales");
+    const canPurchase = hasPermission("purchase");
+    const queries = [
+      client.from("accounting_vouchers")
+        .select("id,voucher_no,voucher_type,voucher_date,narration,total_debit,total_credit,status,created_at")
+        .eq("owner_id", businessOwnerId)
+        .order("voucher_date", { ascending: false }).limit(100),
+      (canSales || canPurchase)
+        ? client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,created_at,parties(name)")
+            .eq("owner_id", businessOwnerId).eq("status", "posted")
+            .in("invoice_type", [ ...(canSales ? ["sale"] : []), ...(canPurchase ? ["purchase"] : []) ])
+            .order("invoice_date", { ascending: false }).limit(100)
+        : Promise.resolve({data:[],error:null}),
+      (canSales || canPurchase)
+        ? client.from("transactions").select("id,transaction_type,transaction_date,amount,reference_no,created_at,parties(name)")
+            .eq("owner_id", businessOwnerId)
+            .in("transaction_type", [ ...(canSales ? ["receipt"] : []), ...(canPurchase ? ["payment"] : []) ])
+            .order("transaction_date", { ascending: false }).limit(100)
+        : Promise.resolve({data:[],error:null})
+    ];
+    const [manual, invoices, transactions] = await Promise.all(queries);
+    for (const result of [manual, invoices, transactions]) if (result.error) throw result.error;
+
+    const rows = [
+      ...(manual.data || []).map(v => ({
+        date:v.voucher_date, number:v.voucher_no, type:v.voucher_type.toUpperCase(),
+        narration:v.narration || "Manual accounting voucher",
+        debit:Number(v.total_debit || 0), credit:Number(v.total_credit || 0), status:v.status
+      })),
+      ...(invoices.data || []).map(v => ({
+        date:v.invoice_date, number:v.invoice_no,
+        type:v.invoice_type === "sale" ? "SALES" : "PURCHASE",
+        narration:(v.parties?.name || "Party") + " · Existing posted invoice",
+        debit:Number(v.total_amount || 0), credit:Number(v.total_amount || 0), status:"posted"
+      })),
+      ...(transactions.data || []).map(v => ({
+        date:v.transaction_date,
+        number:v.reference_no || ("TX-" + String(v.id).slice(0,8)),
+        type:v.transaction_type.toUpperCase(),
+        narration:(v.parties?.name || "Party") + " · Existing transaction",
+        debit:Number(v.amount || 0), credit:Number(v.amount || 0), status:"posted"
+      }))
+    ].sort((a,b) => String(b.date).localeCompare(String(a.date))).slice(0,200);
+
+    $("accountingVoucherRows").innerHTML = rows.length ? rows.map(v =>
+      '<tr><td>' + escapeHtml(v.date) +
+      '</td><td><strong>' + escapeHtml(v.number) + '</strong></td><td>' + escapeHtml(v.type) +
+      '</td><td>' + escapeHtml(v.narration) + '</td><td>' + money(v.debit) +
+      '</td><td>' + money(v.credit) + '</td><td>' + escapeHtml(v.status) + '</td></tr>'
+    ).join("") : '<tr><td colspan="7">अभी कोई Accounting Voucher नहीं है।</td></tr>';
   }
+
   async function saveAccountingVoucher(event) {
     event.preventDefault();
     if (!hasPermission("vouchers")) return setMessage("accountingVoucherMessage", "आपको Accounting Voucher बनाने की अनुमति नहीं है।", true);
