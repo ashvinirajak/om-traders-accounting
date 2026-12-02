@@ -24,6 +24,14 @@
     $(id).classList.toggle("error", error);
   };
 
+  function startupErrorMessage(error) {
+    const message = String(error?.message || error || "डेटा लोड नहीं हुआ।");
+    if (error?.code === "42501" || /row-level security|permission denied|not allowed/i.test(message)) {
+      return "Employee access policy लागू नहीं है। Supabase SQL Editor में ये migrations क्रम से चलाएँ: 20261201_business_member_permissions.sql, 20261201_employee_invoice_rpc_access.sql और 20261202_business_members_self_read.sql. फिर Logout करके दोबारा Login करें। मूल त्रुटि: " + message;
+    }
+    return message;
+  }
+
   function showLogin(message = "") {
     $("loginView").classList.remove("hidden");
     $("appView").classList.add("hidden");
@@ -504,7 +512,7 @@
       const taxable=parseMoney(get("taxable_value"));
       const raw=get("itc_eligible").toLowerCase();
       const eligible=["yes","y","true","1","eligible"].includes(raw)?true:["no","n","false","0","ineligible"].includes(raw)?false:null;
-      return {row:n+2,gstin:get("supplier_gstin").toUpperCase().replace(/\\s/g,""),invoice:get("invoice_no"),key:normalizeInvoiceKey(get("invoice_no")),date:get("invoice_date"),taxable,igst:parseMoney(get("igst")),cgst:parseMoney(get("cgst")),sgst:parseMoney(get("sgst")),cess:idx.cess===undefined?0:parseMoney(get("cess")),tax,eligible,numericValid};
+      return {row:n+2,gstin:get("supplier_gstin").toUpperCase().replace(/\s/g,""),invoice:get("invoice_no"),key:normalizeInvoiceKey(get("invoice_no")),date:get("invoice_date"),taxable,igst:parseMoney(get("igst")),cgst:parseMoney(get("cgst")),sgst:parseMoney(get("sgst")),cess:idx.cess===undefined?0:parseMoney(get("cess")),tax,eligible,numericValid};
     }).filter(x=>x.gstin||x.invoice);
     const books=gstReturnData.purchases, byKey=new Map();
     for(const b of books){const k=(b.gstin||"").toUpperCase()+"|"+normalizeInvoiceKey(b.invoice);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(b);}
@@ -642,7 +650,7 @@
         await loadBusinessContext();
         showApp();
         await loadWorkspaceData();
-      } catch (e) { showLogin(e.message || "डेटा लोड नहीं हुआ।"); }
+      } catch (e) { showLogin(startupErrorMessage(e)); }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
@@ -657,7 +665,7 @@
             showApp();
             await loadWorkspaceData();
           } catch (e) {
-            showLogin(e.message || "डेटा लोड नहीं हुआ।");
+            showLogin(startupErrorMessage(e));
           }
         }, 0);
       }
