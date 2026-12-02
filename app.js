@@ -665,10 +665,42 @@
       if (active) link.setAttribute("aria-current","page");
       else link.removeAttribute("aria-current");
     });
-    if (updateHash && location.hash !== "#" + id) history.replaceState(null,"","#"+id);
+    if (updateHash && location.hash !== "#" + id) history.pushState({ omPage: id },"","#"+id);
     $("appView").classList.add("page-mode");
     target.scrollTop = 0;
   }
+  // Keep browser/Android Back and Forward in sync with Tally-style page navigation.
+  window.addEventListener("popstate", () => {
+    const id = location.hash.slice(1);
+    if (id && $(id)) showPage(id, false);
+    else showPage("gateway", false);
+  });
+  // Tally-style keyboard shortcuts. Never hijack typing inside a form control.
+  document.addEventListener("keydown", event => {
+    const el = event.target;
+    const typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+    if (typing || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const key = event.key.toLowerCase();
+    const go = (page) => { event.preventDefault(); showPage(page); };
+    if (event.key === "Escape") return go("gateway");
+    if (event.key === "F8" || event.key === "F9") {
+      if (!hasPermission(event.key === "F8" ? "sales" : "purchase")) return;
+      $("invoiceType").value = event.key === "F8" ? "sale" : "purchase";
+      $("invoiceType").dispatchEvent(new Event("change"));
+      return go("billing");
+    }
+    if (event.key === "F5" || event.key === "F6") {
+      const permission = event.key === "F5" ? "purchase" : "sales";
+      if (!hasPermission(permission)) return;
+      $("transactionType").value = event.key === "F5" ? "payment" : "receipt";
+      $("transactionType").dispatchEvent(new Event("change"));
+      return go("accounts");
+    }
+    if (event.altKey && key === "l") return hasPermission("reports") && go("ledger");
+    if (key === "d") return hasPermission("reports") && go("daybook");
+    if (key === "b") return hasPermission("reports") && go("reports");
+    if (key === "r") return hasPermission("reports") && go("accountingReports");
+  });
   document.addEventListener("click", event => {
     const link = event.target.closest('a[href^="#"]');
     if (!link || !document.querySelector("#appView "+link.getAttribute("href"))) return;
