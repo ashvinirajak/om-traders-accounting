@@ -470,8 +470,8 @@
     setMessage("gstReturnMessage","Summary तैयार: "+sales.length+" Sales और "+purchases.length+" Purchase invoices। "+(st.unknown+pt.unknown?"कुछ GST classification unverified है।":"ITC/Portal reconciliation अभी बाकी है।"));
   }
   function downloadGstCsv(filename, matrix) {
-    const csv=matrix.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
-    const url=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=filename;link.click();URL.revokeObjectURL(url);
+    const csv=matrix.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=filename;link.click();URL.revokeObjectURL(url);
   }
   function exportGstr1Csv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);downloadGstCsv("OMT-GSTR1-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Seller GSTIN","Invoice Date","Invoice No","Customer","Customer GSTIN","Taxable Value","GST Amount","Supply Type"],...gstReturnData.sales.map(x=>[gstReturnData.from,gstReturnData.to,gstReturnData.sellerGstin,x.date,x.invoice,x.party,x.gstin,x.taxable,x.tax,x.type])]);}
   function exportGstr3bCsv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);const s=gstReturnData.salesTotals,p=gstReturnData.purchaseTotals;downloadGstCsv("OMT-GSTR3B-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Section","Taxable Value","IGST","CGST","SGST","Unverified GST"],[gstReturnData.from,gstReturnData.to,"Outward supplies",s.taxable,s.igst,s.cgst,s.sgst,s.unknown],[gstReturnData.from,gstReturnData.to,"Purchase ITC candidate - verify with GSTR-2B",p.taxable,p.igst,p.cgst,p.sgst,p.unknown]]);}
