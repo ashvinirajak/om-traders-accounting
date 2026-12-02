@@ -498,11 +498,13 @@
     gstr2bRows=matrix.slice(1).map((r,n)=>{
       const get=k=>String(r[idx[k]]??"").trim();
       const taxFields=["igst","cgst","sgst","cess"];
+      const numericFields=["taxable_value","igst","cgst","sgst",...(idx.cess===undefined?[]:["cess"])];
+      const numericValid=numericFields.every(k=>Number.isFinite(parseMoney(get(k))));
       const tax=taxFields.reduce((sum,k)=>sum+(idx[k]===undefined?0:(parseMoney(get(k))||0)),0);
       const taxable=parseMoney(get("taxable_value"));
       const raw=get("itc_eligible").toLowerCase();
       const eligible=["yes","y","true","1","eligible"].includes(raw)?true:["no","n","false","0","ineligible"].includes(raw)?false:null;
-      return {row:n+2,gstin:get("supplier_gstin").toUpperCase(),invoice:get("invoice_no"),key:normalizeInvoiceKey(get("invoice_no")),date:get("invoice_date"),taxable,tax,eligible};
+      return {row:n+2,gstin:get("supplier_gstin").toUpperCase().replace(/\\s/g,""),invoice:get("invoice_no"),key:normalizeInvoiceKey(get("invoice_no")),date:get("invoice_date"),taxable,tax,eligible,numericValid};
     }).filter(x=>x.gstin||x.invoice);
     const books=gstReturnData.purchases, byKey=new Map();
     for(const b of books){const k=(b.gstin||"").toUpperCase()+"|"+normalizeInvoiceKey(b.invoice);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(b);}
@@ -510,7 +512,9 @@
       const candidates=byKey.get(x.gstin+"|"+x.key)||[];
       const b=candidates.shift()||null;
       let status="Not in Books";
-      if(b){const taxDiff=Math.abs(x.tax-b.tax),dateDiff=x.date&&b.date&&x.date!==b.date;status=taxDiff>1?"Tax Mismatch":dateDiff?"Date Mismatch":"Matched";}
+      if(!x.gstin||!x.invoice||!x.date||!x.numericValid)status="Invalid CSV Row";
+      else if(x.date<gstReturnData.from||x.date>gstReturnData.to)status="Outside Period";
+      else if(b){const taxDiff=Math.abs(x.tax-b.tax),dateDiff=x.date&&b.date&&x.date!==b.date;status=taxDiff>1?"Tax Mismatch":dateDiff?"Date Mismatch":"Matched";}
       const flag=x.eligible===true?"Eligible (declared)":x.eligible===false?"Ineligible (declared)":"Eligibility not marked";
       return {...x,book:b,status,flag};
     });
