@@ -665,9 +665,9 @@
     if(currentRole!=="admin" || !currentUser || currentUser.id!==businessOwnerId) throw new Error("Backup केवल Owner/Admin login से किया जा सकता है।");
     setMessage("backupMessage","डेटा सुरक्षित किया जा रहा है…");
     const payload=await collectBusinessBackup(), date=backupDateStamp(), filename="om-traders-"+date+".json";
-    const {error}=await client.storage.from(BACKUP_BUCKET).upload(businessOwnerId+"/"+filename,new Blob([JSON.stringify(payload)],{type:"application/json"}),{contentType:"application/json",upsert:true});
-    if(error) throw new Error("Cloud backup सेव नहीं हुआ: "+error.message+". पहले backup migration चलाएँ।");
     if(download) downloadBackupFile(payload,filename);
+    const {error}=await client.storage.from(BACKUP_BUCKET).upload(businessOwnerId+"/"+filename,new Blob([JSON.stringify(payload)],{type:"application/json"}),{contentType:"application/json",upsert:true});
+    if(error) throw new Error((download?"JSON file डाउनलोड हुई, लेकिन ":"")+"Cloud backup सेव नहीं हुआ: "+error.message+". पहले backup migration चलाएँ।");
     localStorage.setItem("om_backup_last_"+businessOwnerId,date);
     await pruneOldBusinessBackups(); await loadBackupHistory();
     setMessage("backupMessage",(automatic?"आज का Auto Backup":"Backup")+" Cloud में सुरक्षित है ("+date+")."+(download?" JSON डाउनलोड भी हुआ.":""));
