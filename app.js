@@ -66,16 +66,24 @@
     const isAdmin = currentRole === "admin";
     const can = (key) => isAdmin || currentPermissions[key] === true;
 
+    const canReadParties = can("parties") || can("sales") || can("purchase");
+    const canReadProducts = can("stock") || can("sales") || can("purchase");
+    const canVoucher = can("sales") || can("purchase");
+    const canViewOperationalReports = can("reports") && canVoucher;
     $("businessForm").hidden = !isAdmin;
     $("partyForm").hidden = !can("parties");
     $("productForm").hidden = !can("stock");
+    $("partyRows").closest("article").hidden = !canReadParties;
+    $("productRows").closest("article").hidden = !canReadProducts;
     const pageAccess = {
       gateway: true, dashboardPage: true,
-      masters: can("parties") || can("stock") || can("sales") || can("purchase"),
-      billing: can("sales") || can("purchase"),
-      accounts: can("sales") || can("purchase"),
-      ledger: can("reports"), daybook: can("reports"),
-      reports: can("reports"), accountingReports: can("reports")
+      masters: canReadParties || canReadProducts,
+      billing: canVoucher,
+      accounts: canVoucher,
+      ledger: can("reports") && canReadParties,
+      daybook: canViewOperationalReports,
+      reports: canViewOperationalReports,
+      accountingReports: can("reports")
     };
     Object.entries(pageAccess).forEach(([id, allowed]) => {
       if ($(id)) $(id).hidden = !allowed;
@@ -463,7 +471,10 @@
       await Promise.all([loadDraftInvoices(), loadTransactions()]);
     }
     if (hasPermission("reports")) {
-      await Promise.all([loadPartyLedger(), loadDayBook(), loadFinancialOverview(), refreshAccountingReportsSafely()]);
+      const reportTasks = [refreshAccountingReportsSafely()];
+      if (canReadParties) reportTasks.push(loadPartyLedger());
+      if (canVoucher) reportTasks.push(loadDayBook(), loadFinancialOverview());
+      await Promise.all(reportTasks);
     }
   }
 
@@ -472,9 +483,12 @@
     const tasks = [loadDashboard()];
     if (hasPermission("stock") || hasPermission("sales") || hasPermission("purchase")) tasks.push(loadProducts());
     if (hasPermission("sales") || hasPermission("purchase")) tasks.push(loadDraftInvoices(), loadTransactions());
-    if (hasPermission("reports")) tasks.push(loadDayBook(), loadFinancialOverview(), refreshAccountingReportsSafely());
+    if (hasPermission("reports")) {
+      tasks.push(refreshAccountingReportsSafely());
+      if (hasPermission("sales") || hasPermission("purchase")) tasks.push(loadDayBook(), loadFinancialOverview());
+    }
     await Promise.all(tasks);
-    if (hasPermission("reports")) await loadPartyLedger();
+    if (hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase"))) await loadPartyLedger();
   }
   function invoiceAmounts() {
     const lines = [...document.querySelectorAll('.invoice-line')].map(row => ({
@@ -733,8 +747,10 @@
       masters: hasPermission("parties") || hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
       billing: hasPermission("sales") || hasPermission("purchase"),
       accounts: hasPermission("sales") || hasPermission("purchase"),
-      ledger: hasPermission("reports"), daybook: hasPermission("reports"),
-      reports: hasPermission("reports"), accountingReports: hasPermission("reports")
+      ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
+      daybook: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
+      reports: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
+      accountingReports: hasPermission("reports")
     };
     if (!$(id) || allowed[id] === false) id = "gateway";
     const target = $(id);
