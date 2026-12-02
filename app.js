@@ -558,31 +558,54 @@
 
   // Load only modules the signed-in member is allowed to read. Supabase RLS
   // remains authoritative; a denied module must not turn into a failed login.
+  function showAppNotice(message, isError = true) {
+    const notice = $("appStatusNotice");
+    if (!notice) return;
+    notice.textContent = message || "";
+    notice.classList.toggle("hidden", !message);
+    notice.classList.toggle("error", Boolean(message && isError));
+  }
+
+  // Optional modules must never turn a valid Supabase sign-in into a failed login.
+  // Keep the workspace open and report each unavailable module independently.
   async function loadWorkspaceData() {
+    const failures = [];
+    const run = async (label, task) => {
+      try { await task(); }
+      catch (error) {
+        failures.push(label + ": " + String(error?.message || error));
+      }
+    };
     const canReadParties = hasPermission("parties") || hasPermission("sales") || hasPermission("purchase");
     const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const canVoucher = hasPermission("sales") || hasPermission("purchase");
-    await Promise.all([
-      loadDashboard(),
-      canReadParties ? loadParties() : Promise.resolve(),
-      canReadProducts ? loadProducts() : Promise.resolve()
-    ]);
+
+    await run("Dashboard", loadDashboard);
+    if (canReadParties) await run("Parties", loadParties);
+    if (canReadProducts) await run("Products", loadProducts);
+
     if (canVoucher) {
-      await loadInvoiceOptions();
+      await run("Invoice options", loadInvoiceOptions);
       if (!document.querySelector(".invoice-line") && !$("invoiceForm").hidden) addInvoiceLine();
-      await Promise.all([loadDraftInvoices(), loadTransactions()]);
+      await run("Draft invoices", loadDraftInvoices);
+      await run("Payments/Receipts", loadTransactions);
     }
     if (hasPermission("vouchers")) {
-      await loadAccountingVoucherMasters();
-      await loadAccountingVouchers();
+      await run("Voucher ledgers", loadAccountingVoucherMasters);
+      await run("Voucher register", loadAccountingVouchers);
       if (!document.querySelector(".accounting-voucher-line")) addAccountingVoucherLine();
     }
     if (hasPermission("reports")) {
-      const reportTasks = [refreshAccountingReportsSafely()];
-      if (canReadParties) reportTasks.push(loadPartyLedger());
-      if (canVoucher) reportTasks.push(loadDayBook(), loadFinancialOverview());
-      await Promise.all(reportTasks);
+      await run("Accounting reports", refreshAccountingReportsSafely);
+      if (canReadParties) await run("Party ledger", loadPartyLedger);
+      if (canVoucher) {
+        await run("Day Book", loadDayBook);
+        await run("Financial overview", loadFinancialOverview);
+      }
     }
+    showAppNotice(failures.length
+      ? "Login सफल है, लेकिन कुछ मॉड्यूल लोड नहीं हुए। " + failures.join(" | ")
+      : "");
   }
 
   // Refresh permitted views after an accounting mutation.
@@ -865,7 +888,12 @@
         await loadBusinessContext();
         showApp();
         await loadWorkspaceData();
-      } catch (e) { showLogin(startupErrorMessage(e)); }
+      } catch (e) {
+        if (currentUser) {
+          showApp();
+          showAppNotice("Login सफल है, लेकिन Business Context/डेटा लोड नहीं हुआ: " + startupErrorMessage(e));
+        } else showLogin(startupErrorMessage(e));
+      }
     } else showLogin();
     client.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
@@ -879,10 +907,13 @@
             await loadBusinessContext();
             showApp();
             await loadWorkspaceData();
-            await loadBackupHistory();
-            await maybeRunDailyBackup();
+            await loadBackupHistory().catch(e => showAppNotice("Backup history लोड नहीं हुई: " + startupErrorMessage(e)));
+            await maybeRunDailyBackup().catch(e => showAppNotice("Automatic backup नहीं चला: " + startupErrorMessage(e)));
           } catch (e) {
-            showLogin(startupErrorMessage(e));
+            if (currentUser) {
+              showApp();
+              showAppNotice("Login सफल है, लेकिन Business Context लोड नहीं हुआ: " + startupErrorMessage(e));
+            } else showLogin(startupErrorMessage(e));
           }
         }, 0);
       }
