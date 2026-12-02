@@ -85,3 +85,9 @@ html,body{height:100%;overflow:hidden}
 /* Preserve login scrolling; lock the document only after entering the workspace. */
 html,body{height:auto;overflow:auto}
 html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:hidden}
+
+/* Dedicated Dashboard screen */
+#appView.page-mode>.dashboard-page.page-screen.is-active{display:block!important;overflow-y:auto;min-height:0;padding:0 0 20px}
+#appView.page-mode>.dashboard-page #dashboardStats{margin:12px 0 0}
+#appView.page-mode>.dashboard-page #setupNotice{margin:12px 0 0}
+@media(max-width:700px){#appView.page-mode>.dashboard-page.page-screen.is-active{padding:0 10px 16px}}
