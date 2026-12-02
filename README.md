@@ -35,6 +35,7 @@ Apply the migrations in order in the Supabase SQL Editor:
 5. `supabase/migrations/20261201_business_member_permissions.sql`
 6. `supabase/migrations/20261202_business_members_self_read.sql`
 7. `supabase/migrations/20261201_employee_invoice_rpc_access.sql`
+8. `supabase/migrations/20261202_fix_cogs_purchase_discount.sql`
 
 These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, or accounting reports.
 
