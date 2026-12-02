@@ -447,11 +447,7 @@
   }
 
   async function refreshMasters() {
-    await Promise.all([loadParties(), loadProducts(), loadDashboard()]);
-    await loadInvoiceOptions();
-    await loadDraftInvoices();
-    await loadTransactions();
-    await loadPartyLedger();
+    await loadWorkspaceData();
   }
 
   // Load only modules the signed-in member is allowed to read. Supabase RLS
@@ -617,7 +613,8 @@
       sku: $("productSku").value.trim() || null, unit: $("productUnit").value.trim() || "Pcs",
       hsn_code: $("productHsn").value.trim() || null, gst_percent: Number($("productGst").value || 0),
       purchase_rate: Number($("productPurchase").value || 0), sale_rate: Number($("productSale").value || 0),
-      opening_stock: Number($("productStock").value || 0) };
+      opening_stock: Number($("productStock").value || 0),
+      current_stock: Number($("productStock").value || 0) };
     const { error } = await client.from("products").insert(payload);
     if (error) return setMessage("productMessage", error.message, true);
     $("productForm").reset(); $("productUnit").value = "Pcs"; $("productGst").value = "0";
