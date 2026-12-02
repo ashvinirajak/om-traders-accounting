@@ -91,7 +91,7 @@
       ledger: can("reports") && canReadParties,
       daybook: canViewOperationalReports,
       reports: canViewOperationalReports,
-      accountingReports: can("reports"), gstReturns: can("reports")
+      accountingReports: can("reports"), gstReturns: can("reports"), backup: isAdmin
     };
     Object.entries(pageAccess).forEach(([id, allowed]) => {
       if ($(id)) $(id).hidden = !allowed;
@@ -929,7 +929,7 @@
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
       daybook: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
       reports: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
-      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports")
+      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports"), backup: currentRole === "admin" && currentUser?.id === businessOwnerId
     };
     if (!$(id) || allowed[id] === false) id = "gateway";
     const target = $(id);
