@@ -64,8 +64,8 @@
     $("partyForm").hidden = !can("parties");
     $("productForm").hidden = !can("stock");
     const canViewReports = can("reports");
-    ["ledger", "daybook", "reports"].forEach(id => { if ($(id)) $(id).hidden = !canViewReports; });
-    document.querySelectorAll('a[href="#ledger"], a[href="#daybook"], a[href="#reports"]').forEach(link => { link.hidden = !canViewReports; });
+    ["ledger", "daybook", "reports", "accountingReports"].forEach(id => { if ($(id)) $(id).hidden = !canViewReports; });
+    document.querySelectorAll('a[href="#ledger"], a[href="#daybook"], a[href="#reports"], a[href="#accountingReports"]').forEach(link => { link.hidden = !canViewReports; });
 
     const invoiceType = $("invoiceType");
     const saleOption = [...invoiceType.options].find(option => option.value === "sale");
