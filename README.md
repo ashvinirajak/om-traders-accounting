@@ -33,7 +33,8 @@ Apply the migrations in order in the Supabase SQL Editor:
 3. `supabase/migrations/20261130_fix_cogs_valuation.sql`
 4. `supabase/migrations/20261130_fix_net_profit.sql`
 5. `supabase/migrations/20261201_business_member_permissions.sql`
-6. `supabase/migrations/20261201_employee_invoice_rpc_access.sql`
+6. `supabase/migrations/20261202_business_members_self_read.sql`
+7. `supabase/migrations/20261201_employee_invoice_rpc_access.sql`
 
 These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, or accounting reports.
 
@@ -41,7 +42,7 @@ These SQL files are committed to GitHub; GitHub Pages does **not** apply them to
 
 - The business owner can sign in directly with Supabase email/password. If the owner has no `business_members` row, the app resolves the owner to their own Auth UUID and treats that session as Admin.
 - Employees use the same login form with their own Supabase Auth email/password.
-- Each employee must have a `business_members` row containing the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin `role`, and a `permissions` JSON object.
+- Each employee must have a `business_members` row containing the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin `role`, and a `permissions` JSON object. The self-read migration lets the employee resolve only their own membership row while the owner can read their business's membership rows.
 - Supported permission keys: `sales`, `purchase`, `parties`, `stock`, and `reports`.
 - Employee account creation/invitation and membership assignment are currently managed in Supabase; there is no in-app invite-user screen yet.
 - The UI hides pages and controls the employee cannot access, but Supabase RLS and permission-checked RPC functions are the actual security boundary.
