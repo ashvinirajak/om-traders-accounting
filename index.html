@@ -140,7 +140,7 @@
             <div class="invoice-total"><span>Taxable: <strong id="invoiceSubtotal">₹0.00</strong></span><span>GST: <strong id="invoiceTax">₹0.00</strong></span><span>Total: <strong id="invoiceGrandTotal">₹0.00</strong></span></div>
             <button class="primary" type="submit">Save Draft Invoice</button>
             <p id="invoiceMessage" class="message" role="status"></p>
-            <p class="hint">Draft सेव करने के बाद Recent Invoices से Post करें। Posting के समय stock validation होगा; Posted invoice से print निकलेगा।</p>
+            <p class="hint">Discount taxable value से घटाकर GST calculate होगा। GSTIN के State Code match होने पर CGST + SGST, अलग होने पर IGST दिखेगा; GSTIN न होने पर tax split verified नहीं माना जाएगा। Discount Subtotal से अधिक नहीं हो सकता। Draft को Post करने से पहले जाँचें; Posting के समय stock validation होगा।</p>
           </form>
         </article>
         <article class="panel">
