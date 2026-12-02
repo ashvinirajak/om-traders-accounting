@@ -2,36 +2,58 @@
 
 A responsive browser-based accounting workspace for OM TRADERS, built with HTML, CSS, JavaScript and Supabase.
 
-## Current foundation
-- Supabase email/password login
-- Owner business profile setup
-- Dashboard summary for posted sales, purchases, customers and products
-- Responsive layout for desktop and mobile
-- Supabase client configuration kept in `config.js`
+## Current application modules
+
+- Supabase email/password sign-in for the business owner and linked employees
+- Owner business profile and Dashboard summary
+- TallyPrime-style page navigation with browser Back/Forward support and keyboard shortcuts
+- Party and product masters
+- Sales and Purchase multi-item draft invoices with discount-aware GST calculation
+- Invoice posting with stock movement and double-entry journal triggers
+- GST invoice / purchase bill print layout with CGST+SGST or IGST presentation when both GSTIN state codes are available
+- Party ledger, Payment / Receipt entry, outstanding summary and Day Book
+- Financial overview, Trial Balance, Profit & Loss and Balance Sheet from journal entries
+- Employee module visibility based on permissions
 
 ## Setup
+
 1. Open `config.js`.
-2. Keep the project URL and replace the placeholder with your Supabase **publishable key** (or legacy anon key).
-3. Do not put a Supabase `service_role` key or any secret key in frontend code.
+2. Keep the project URL and use the Supabase **publishable key** (or legacy anon key).
+3. Never put a Supabase `service_role` key or any secret key in frontend code.
 4. Publish the repository using GitHub Pages or another static hosting service.
 
-## Database
-The app expects these existing Supabase tables: `businesses`, `parties`, `products`, `invoices`, `invoice_items`, `transactions`, and `business_members`.
+## Database requirements
 
-Row Level Security must remain enabled. Business-member access is implemented by the additive migration `supabase/migrations/20261201_business_member_permissions.sql`.
+The app expects these Supabase tables: `businesses`, `parties`, `products`, `invoices`, `invoice_items`, `transactions`, `business_members`, `stock_movements`, `accounts`, `journal_entries` and `journal_entry_lines`.
 
-### Enable employee access safely
-1. Review and apply `supabase/migrations/20261201_business_member_permissions.sql` in the Supabase SQL Editor.
-2. Then apply `supabase/migrations/20261201_employee_invoice_rpc_access.sql` in the Supabase SQL Editor. This follow-up allows Sales/Purchase staff to read the party/product lists needed for vouchers, posts invoices against the business owner's stock ledger after checking the matching permission, and resolves reports for members with the `reports` permission.
-3. Ensure each employee has a `business_members` row with the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin role, and a `permissions` JSON object.
-4. The app resolves the business owner from the signed-in user's membership and uses that owner's `owner_id` for accounting records.
-5. Admin members receive full access. Employee permission keys are `sales`, `purchase`, `parties`, `stock`, and `reports`.
-6. Keep the `service_role` key server-side only.
+Apply the migrations in order in the Supabase SQL Editor:
 
-Both migrations are additive and do not delete or rewrite existing accounting records. They are committed to GitHub but are not automatically applied to the Supabase database; run them in the stated order before testing employee access. The follow-up keeps report access read-only through RLS and checks invoice type permissions inside the posting RPC.
+1. `supabase/migrations/20261130_invoice_posting_stock.sql`
+2. `supabase/migrations/20261130_double_entry_accounting.sql`
+3. `supabase/migrations/20261130_fix_cogs_valuation.sql`
+4. `supabase/migrations/20261130_fix_net_profit.sql`
+5. `supabase/migrations/20261201_business_member_permissions.sql`
+6. `supabase/migrations/20261201_employee_invoice_rpc_access.sql`
 
-## Planned modules
-Purchase, sales and GST invoices, stock, parties and ledgers, receipts/payments, outstanding, reports, exports and role-based employee permissions.
+These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, or accounting reports.
 
-## Important
-This is an initial software foundation, not yet a complete or statutory-validated accounting/GST package. Verify calculations and invoice compliance before using it for official filing or production bookkeeping.
+## Admin and Employee access
+
+- The business owner can sign in directly with Supabase email/password. If the owner has no `business_members` row, the app resolves the owner to their own Auth UUID and treats that session as Admin.
+- Employees use the same login form with their own Supabase Auth email/password.
+- Each employee must have a `business_members` row containing the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin `role`, and a `permissions` JSON object.
+- Supported permission keys: `sales`, `purchase`, `parties`, `stock`, and `reports`.
+- Employee account creation/invitation and membership assignment are currently managed in Supabase; there is no in-app invite-user screen yet.
+- The UI hides pages and controls the employee cannot access, but Supabase RLS and permission-checked RPC functions are the actual security boundary.
+
+## Accounting and GST notes
+
+- Invoice discount is allocated across invoice lines before GST is calculated.
+- Posting a sale checks available stock and reduces it; posting a purchase increases stock. A new product's live stock starts from its opening quantity.
+- Journal entries are created by database triggers when invoices and Payment / Receipt transactions are posted.
+- GST print presentation uses the seller and buyer GSTIN state codes to choose CGST + SGST or IGST. If the GSTIN state codes are unavailable, the printout labels the GST as state-unverified.
+- This application is not a substitute for professional tax review. Verify GST rates, HSN, place-of-supply rules, rounding, and statutory invoice requirements before official use.
+
+## Validation status
+
+Source-level checks cover JavaScript syntax, route-section IDs, duplicate HTML IDs, and the core invoice/stock/journal flow. A real signed-in browser test and confirmation of the live Supabase migration state are still required before calling the system production-ready.
