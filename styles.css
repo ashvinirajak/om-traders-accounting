@@ -91,3 +91,5 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 #appView.page-mode>.dashboard-page #dashboardStats{margin:12px 0 0}
 #appView.page-mode>.dashboard-page #setupNotice{margin:12px 0 0}
 @media(max-width:700px){#appView.page-mode>.dashboard-page.page-screen.is-active{padding:0 10px 16px}}
+
+#gstReturns .ledger-actions{margin:12px 0;flex-wrap:wrap}#gstReturns .form-row{margin-bottom:12px}
