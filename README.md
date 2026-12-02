@@ -52,6 +52,7 @@ These SQL files are committed to GitHub; GitHub Pages does **not** apply them to
 
 - Invoice discount is allocated across invoice lines before GST is calculated.
 - Posting a sale checks available stock and reduces it; posting a purchase increases stock. A new product's live stock starts from its opening quantity.
+- Cost of Goods Sold uses weighted-average posted purchase costs after allocating purchase invoice discounts proportionally to purchase lines. The final COGS migration rebuilds only the COGS/Inventory journal lines for posted sales.
 - Journal entries are created by database triggers when invoices and Payment / Receipt transactions are posted.
 - GST print presentation uses the seller and buyer GSTIN state codes to choose CGST + SGST or IGST. If the GSTIN state codes are unavailable, the printout labels the GST as state-unverified.
 - This application is not a substitute for professional tax review. Verify GST rates, HSN, place-of-supply rules, rounding, and statutory invoice requirements before official use.
