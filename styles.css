@@ -81,3 +81,7 @@ html,body{height:100%;overflow:hidden}
 #appView.page-mode .tally-menu a.active{background:#f58220;color:#fff}
 #appView.page-mode .gateway-panel{margin:0}
 @media(max-width:700px){#appView.page-mode{height:100dvh}#appView.page-mode .tally-menu{overflow-x:auto;flex-wrap:nowrap}#appView.page-mode>.page-screen.is-active{padding:10px}}
+
+/* Preserve login scrolling; lock the document only after entering the workspace. */
+html,body{height:auto;overflow:auto}
+html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:hidden}
