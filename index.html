@@ -33,7 +33,7 @@
         <div class="brand-lockup"><div class="brand-mark small">OM</div><div><strong>OM TRADERS</strong><small>Online Accounting</small></div></div>
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a></nav>
 
       <section class="gateway-panel" id="gateway">
         <div class="gateway-heading"><div><span>GATEWAY OF TALLY</span><h2>OM TRADERS</h2><small>Accounting • Inventory • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
@@ -52,7 +52,7 @@
           <div class="gateway-group"><h3>REPORTS</h3>
             <a href="#daybook"><kbd>D</kbd><span><b>Day Book</b><small>दिनभर के लेन-देन</small></span><i>›</i></a>
             <a href="#reports"><kbd>B</kbd><span><b>Balance & Financial</b><small>Financial Overview</small></span><i>›</i></a>
-            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a><a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B</small></span><i>›</i></a>
+            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a><a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B</small></span><i>›</i></a><a href="#backups"><kbd>BK</kbd><span><b>Data Backup</b><small>Automatic & Manual Backup</small></span><i>›</i></a>
           </div>
         </div>
         <div class="gateway-bottom"><span><b>Quick Start</b> — किसी विकल्प पर क्लिक करके काम शुरू करें</span><a href="#dashboardPage">Open Dashboard ›</a></div>
@@ -240,6 +240,21 @@
           <p class="hint">ITC eligibility केवल uploaded CSV के itc_eligible flag से provisional दिखाई जाती है। Section 16/17, business use, tax invoice, receipt of goods/services, supplier compliance, payment timelines, blocked credits, reverse charge और GSTR-2B की पूरी जाँच जरूरी है।</p>
         </article>
         <article class="panel"><h3>Filing Checklist</h3><ul><li>Seller GSTIN और return period सत्यापित करें।</li><li>GSTR-1 में B2B/B2C तथा interstate/intrastate classification जाँचें।</li><li>Purchase ITC को GSTR-2B से reconcile करें।</li><li>Portal पर final preview जाँचकर ही submit/file करें।</li></ul><p class="hint">यह तैयारी और CSV सारांश है, GST Portal पर direct filing या official GSTN JSON upload नहीं। Direct filing अधिकृत GSTN/GSP/ASP integration से ही जोड़ी जाएगी।</p></article>
+      </section>
+      <section class="workspace" id="backups">
+        <div class="section-heading"><div><p class="eyebrow">DATA PROTECTION</p><h2>Backup & Restore</h2></div><span class="muted">Owner / Admin only</span></div>
+        <article class="panel"><h3>Automatic Cloud Backup</h3>
+          <p class="hint">हर दिन रात 12 बजे के बाद पहली Admin Login पर Cloud Backup बनेगा। वेबसाइट बंद रहने पर अगली बार Admin Login पर backup बनेगा। पिछले 30 दिनों के backups रखे जाएंगे।</p>
+          <div class="ledger-actions"><button id="backupNowButton" class="primary" type="button">Backup Now + Download JSON</button><button id="backupHistoryRefresh" class="secondary" type="button">Refresh History</button></div>
+          <p id="backupMessage" class="message" role="status">Backup status यहाँ दिखेगा।</p>
+        </article>
+        <article class="panel"><div class="panel-heading"><h3>Cloud Backup History</h3><span class="hint">Private storage • 30-day retention</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Size</th><th>Action</th></tr></thead><tbody id="backupHistory"><tr><td colspan="3">Loading…</td></tr></tbody></table></div>
+        </article>
+        <article class="panel"><h3>Restore from JSON Backup</h3>
+          <p class="hint">Restore से पहले वर्तमान डेटा का backup बनेगा। केवल इसी Owner खाते की OM TRADERS JSON backup file स्वीकार होगी। समान ID वाले records अपडेट होंगे; अतिरिक्त records delete नहीं होंगे।</p>
+          <label class="button secondary" for="backupRestoreFile">Choose Backup JSON & Restore</label><input id="backupRestoreFile" type="file" accept=".json,application/json" hidden>
+        </article>
       </section>
       <section class="module-section">
         <div class="section-heading"><div><p class="eyebrow">WORKSPACE</p><h2>अन्य Accounting Modules</h2></div><span class="muted">अगले चरण में</span></div>

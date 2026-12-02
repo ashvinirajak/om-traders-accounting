@@ -91,7 +91,7 @@
       ledger: can("reports") && canReadParties,
       daybook: canViewOperationalReports,
       reports: canViewOperationalReports,
-      accountingReports: can("reports"), gstReturns: can("reports")
+      accountingReports: can("reports"), gstReturns: can("reports"), backup: isAdmin
     };
     Object.entries(pageAccess).forEach(([id, allowed]) => {
       if ($(id)) $(id).hidden = !allowed;
@@ -629,6 +629,70 @@
     invoiceAmounts();
   }
 
+
+  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines"];
+  const BACKUP_BUCKET = "om-traders-backups";
+  const backupDateStamp = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+  async function collectBusinessBackup() {
+    const data = {};
+    for (const table of BACKUP_TABLES) {
+      const { data: rows, error } = await client.from(table).select("*").eq("owner_id", businessOwnerId);
+      if (error) throw new Error(table + ": " + error.message);
+      data[table] = rows || [];
+    }
+    return { format:"om-traders-backup", version:1, ownerId:businessOwnerId, createdAt:new Date().toISOString(), data };
+  }
+  function downloadBackupFile(payload, filename) {
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+    const a=document.createElement("a"); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url);
+  }
+  async function pruneOldBusinessBackups() {
+    const folder=businessOwnerId+"/";
+    const {data,error}=await client.storage.from(BACKUP_BUCKET).list(folder,{limit:100,sortBy:{column:"name",order:"asc"}});
+    if(error) throw error;
+    const cutoff=new Date(); cutoff.setDate(cutoff.getDate()-30);
+    const expired=(data||[]).filter(x=>/^om-traders-\d{4}-\d{2}-\d{2}\.json$/.test(x.name) && new Date(x.name.slice(11,21)+"T00:00:00")<cutoff).map(x=>folder+x.name);
+    if(expired.length){const r=await client.storage.from(BACKUP_BUCKET).remove(expired);if(r.error)throw r.error;}
+  }
+  async function loadBackupHistory() {
+    if(currentRole!=="admin" || currentUser?.id!==businessOwnerId) return;
+    const {data,error}=await client.storage.from(BACKUP_BUCKET).list(businessOwnerId+"/",{limit:100,sortBy:{column:"name",order:"desc"}});
+    if(error){$("backupHistory").innerHTML='<tr><td colspan="3">Backup Storage migration अभी लागू नहीं है।</td></tr>';return;}
+    const rows=(data||[]).filter(x=>/^om-traders-\d{4}-\d{2}-\d{2}\.json$/.test(x.name));
+    $("backupHistory").innerHTML=rows.length?rows.map(x=>'<tr><td>'+escapeHtml(x.name.slice(11,21))+'</td><td>'+(x.metadata?.size?(Number(x.metadata.size)/1024).toFixed(1)+" KB":"—")+'</td><td><button class="table-action" data-cloud-backup="'+escapeHtml(x.name)+'">Download</button></td></tr>').join(""):'<tr><td colspan="3">अभी कोई Cloud Backup नहीं है।</td></tr>';
+  }
+  async function runBusinessBackup({download=false,automatic=false}={}) {
+    if(currentRole!=="admin" || !currentUser || currentUser.id!==businessOwnerId) throw new Error("Backup केवल Owner/Admin login से किया जा सकता है।");
+    setMessage("backupMessage","डेटा सुरक्षित किया जा रहा है…");
+    const payload=await collectBusinessBackup(), date=backupDateStamp(), filename="om-traders-"+date+".json";
+    if(download) downloadBackupFile(payload,filename);
+    const {error}=await client.storage.from(BACKUP_BUCKET).upload(businessOwnerId+"/"+filename,new Blob([JSON.stringify(payload)],{type:"application/json"}),{contentType:"application/json",upsert:true});
+    if(error) throw new Error((download?"JSON file डाउनलोड हुई, लेकिन ":"")+"Cloud backup सेव नहीं हुआ: "+error.message+". पहले backup migration चलाएँ।");
+    localStorage.setItem("om_backup_last_"+businessOwnerId,date);
+    await pruneOldBusinessBackups(); await loadBackupHistory();
+    setMessage("backupMessage",(automatic?"आज का Auto Backup":"Backup")+" Cloud में सुरक्षित है ("+date+")."+(download?" JSON डाउनलोड भी हुआ.":""));
+  }
+  async function maybeRunDailyBackup() {
+    if(currentRole!=="admin" || !currentUser || currentUser.id!==businessOwnerId) return;
+    if(localStorage.getItem("om_backup_last_"+businessOwnerId)===backupDateStamp()) return;
+    try{await runBusinessBackup({automatic:true});}
+    catch(e){setMessage("backupMessage","आज का Auto Backup पूरा नहीं हुआ: "+e.message,true);}
+  }
+  async function restoreBusinessBackup(file) {
+    if(currentRole!=="admin" || !currentUser || currentUser.id!==businessOwnerId) throw new Error("Restore केवल Owner/Admin कर सकता है।");
+    if(!file)return;
+    const payload=JSON.parse(await file.text());
+    if(payload?.format!=="om-traders-backup" || payload?.version!==1 || payload?.ownerId!==businessOwnerId || !payload?.data) throw new Error("यह Backup file इस OM TRADERS Owner खाते की नहीं है।");
+    if(!confirm("Restore से पहले वर्तमान डेटा का backup बनेगा। समान ID वाले records overwrite होंगे। जारी रखें?"))return;
+    await runBusinessBackup();
+    for(const table of BACKUP_TABLES){
+      const rows=payload.data[table]||[]; if(!rows.length)continue;
+      const {error}=await client.from(table).upsert(rows,{onConflict:table==="businesses"?"owner_id":"id"});
+      if(error)throw new Error(table+" restore नहीं हुआ: "+error.message);
+    }
+    await loadWorkspaceData(); setMessage("backupMessage","Restore पूरा हुआ। कृपया Stock और Reports जाँच लें।");
+  }
+
   async function start() {
     const now = new Date();
     $("invoiceDate").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
@@ -664,6 +728,8 @@
             await loadBusinessContext();
             showApp();
             await loadWorkspaceData();
+            await loadBackupHistory();
+            await maybeRunDailyBackup();
           } catch (e) {
             showLogin(startupErrorMessage(e));
           }
@@ -757,6 +823,10 @@
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
+  $("backupNowButton").addEventListener("click",()=>runBusinessBackup({download:true}).catch(e=>setMessage("backupMessage",e.message,true)));
+  $("backupRestoreFile").addEventListener("change",e=>restoreBusinessBackup(e.target.files?.[0]).catch(err=>setMessage("backupMessage","Restore विफल: "+err.message,true)).finally(()=>{e.target.value="";}));
+  $("backupHistoryRefresh").addEventListener("click",()=>loadBackupHistory().catch(e=>setMessage("backupMessage",e.message,true)));
+  $("backupHistory").addEventListener("click",async e=>{const b=e.target.closest("[data-cloud-backup]");if(!b)return;const {data,error}=await client.storage.from(BACKUP_BUCKET).download(businessOwnerId+"/"+b.dataset.cloudBackup);if(error)return setMessage("backupMessage","Download नहीं हुआ: "+error.message,true);const u=URL.createObjectURL(data),a=document.createElement("a");a.href=u;a.download=b.dataset.cloudBackup;a.click();URL.revokeObjectURL(u);});
   $("downloadGstr2bTemplate").addEventListener("click",downloadGstr2bTemplate);
   $("gstr2bUpload").addEventListener("change",e=>importGstr2bCsv(e.target.files?.[0]).catch(err=>setMessage("gstr2bMessage","GSTR-2B CSV import नहीं हुआ: "+err.message,true)));
   $("exportGstr2bReconciliation").addEventListener("click",exportGstr2bReconciliationCsv);
@@ -859,7 +929,7 @@
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
       daybook: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
       reports: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
-      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports")
+      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports"), backup: currentRole === "admin" && currentUser?.id === businessOwnerId
     };
     if (!$(id) || allowed[id] === false) id = "gateway";
     const target = $(id);
