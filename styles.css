@@ -70,3 +70,14 @@ footer{color:#777}
 .gateway-bottom a{color:#b9530a;font-weight:800;text-decoration:none}
 #dashboardStats{margin-top:12px}
 @media(max-width:760px){.gateway-columns{grid-template-columns:1fr}.gateway-heading{padding:12px}.gateway-heading h2{font-size:20px}.gateway-date{font-size:10px}.gateway-group{padding:10px 12px}.gateway-group>a{min-height:48px}}
+
+/* Page-by-page Tally-style workspace */
+html,body{height:100%;overflow:hidden}
+#appView.page-mode{height:calc(100dvh - 20px);display:flex;flex-direction:column;overflow:hidden}
+#appView.page-mode .topbar,#appView.page-mode .tally-menu{flex:0 0 auto}
+#appView.page-mode>.page-screen{display:none!important}
+#appView.page-mode>.page-screen.is-active{display:block!important;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:12px 0 20px}
+#appView.page-mode>.page-screen#dashboard.is-active,#appView.page-mode>#dashboardStats.page-screen.is-active{flex:0 0 auto;overflow:visible;padding:10px 12px}
+#appView.page-mode .tally-menu a.active{background:#f58220;color:#fff}
+#appView.page-mode .gateway-panel{margin:0}
+@media(max-width:700px){#appView.page-mode{height:100dvh}#appView.page-mode .tally-menu{overflow-x:auto;flex-wrap:nowrap}#appView.page-mode>.page-screen.is-active{padding:10px}}
