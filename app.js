@@ -33,6 +33,8 @@
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
     $("userEmail").textContent = currentUser?.email || "";
+    const requestedPage = location.hash.slice(1);
+    showPage($(requestedPage) ? requestedPage : "gateway", !$(requestedPage));
   }
 
   // Resolve the signed-in user's business. All accounting rows belong to owner_id,
