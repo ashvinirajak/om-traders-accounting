@@ -83,7 +83,7 @@
       ledger: can("reports") && canReadParties,
       daybook: canViewOperationalReports,
       reports: canViewOperationalReports,
-      accountingReports: can("reports")
+      accountingReports: can("reports"), gstReturns: can("reports")
     };
     Object.entries(pageAccess).forEach(([id, allowed]) => {
       if ($(id)) $(id).hidden = !allowed;
@@ -446,6 +446,36 @@
     window.omDayBookExport = () => { const data=[["Date","Reference","Type","Party","Amount INR","Mode"]].concat(rows.map(x=>[x.date,x.ref,x.type,x.party,x.amount,x.mode])); const csv=data.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"); const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})); const link=document.createElement("a"); link.href=url; link.download="OMT-Day-Book.csv"; link.click(); URL.revokeObjectURL(url); };
   }
 
+  let gstReturnData = null;
+  function gstSupplyType(buyerGstin, sellerGstin) {
+    const buyerState=String(buyerGstin||"").trim().slice(0,2), sellerState=String(sellerGstin||"").trim().slice(0,2);
+    if(!/^\\d{2}$/.test(buyerState)||!/^\\d{2}$/.test(sellerState)) return "Unverified";
+    return buyerState===sellerState ? "Intra-state" : "Inter-state";
+  }
+  async function buildGstReturnSummary() {
+    if(!hasPermission("reports")) return setMessage("gstReturnMessage","GST Return देखने की अनुमति नहीं है।",true);
+    const from=$("gstReturnFrom").value,to=$("gstReturnTo").value;
+    if(!from||!to||from>to) return setMessage("gstReturnMessage","सही From और To तारीख चुनें।",true);
+    setMessage("gstReturnMessage","Posted invoices लोड हो रहे हैं…");
+    const results=await Promise.all([client.from("businesses").select("gstin").eq("owner_id",businessOwnerId).maybeSingle(),client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")]);
+    if(results[0].error) throw results[0].error; if(results[1].error) throw results[1].error;
+    const sellerGstin=results[0].data?.gstin||"", rows=(results[1].data||[]).map(inv=>({date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:inv.parties?.gstin||"",taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),type:gstSupplyType(inv.parties?.gstin,sellerGstin),kind:inv.invoice_type}));
+    const sales=rows.filter(x=>x.kind==="sale"), purchases=rows.filter(x=>x.kind==="purchase");
+    const totals=list=>list.reduce((a,x)=>{a.taxable+=x.taxable;a.tax+=x.tax;if(x.type==="Inter-state")a.igst+=x.tax;else if(x.type==="Intra-state"){const half=Number((x.tax/2).toFixed(2));a.cgst+=half;a.sgst+=Number((x.tax-half).toFixed(2));}else a.unknown+=x.tax;return a;},{taxable:0,tax:0,igst:0,cgst:0,sgst:0,unknown:0});
+    const st=totals(sales),pt=totals(purchases);gstReturnData={from,to,sellerGstin,sales,purchases,salesTotals:st,purchaseTotals:pt};
+    $("gstr1Taxable").textContent=money(st.taxable);$("gstr1Tax").textContent=money(st.tax);$("gstr1Count").textContent=sales.length;$("gstr1Unknown").textContent=sales.filter(x=>x.type==="Unverified").length;
+    $("gstr1Rows").innerHTML=sales.length?sales.map(x=>"<tr><td>"+escapeHtml(x.date)+"</td><td>"+escapeHtml(x.invoice)+"</td><td>"+escapeHtml(x.party)+"</td><td>"+escapeHtml(x.gstin||"—")+"</td><td>"+money(x.taxable)+"</td><td>"+money(x.tax)+"</td><td>"+escapeHtml(x.type)+"</td></tr>").join(""):'<tr><td colspan="7">इस अवधि में Posted Sales Invoice नहीं है।</td></tr>';
+    $("gstr3bOutward").textContent=money(st.taxable);$("gstr3bOutput").textContent=money(st.tax);$("gstr3bItc").textContent=money(pt.tax);$("gstr3bNet").textContent=money(st.tax-pt.tax);
+    $("gstr3bRows").innerHTML=[["Outward taxable supplies",st],["Purchase GST (ITC candidate)",pt]].map(([label,x])=>"<tr><td>"+label+"</td><td>"+money(x.taxable)+"</td><td>"+money(x.igst)+"</td><td>"+money(x.cgst)+"</td><td>"+money(x.sgst)+"</td><td>"+money(x.unknown)+"</td></tr>").join("");
+    setMessage("gstReturnMessage","Summary तैयार: "+sales.length+" Sales और "+purchases.length+" Purchase invoices। "+(st.unknown+pt.unknown?"कुछ GST classification unverified है।":"ITC/Portal reconciliation अभी बाकी है।"));
+  }
+  function downloadGstCsv(filename, matrix) {
+    const csv=matrix.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+    const url=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=filename;link.click();URL.revokeObjectURL(url);
+  }
+  function exportGstr1Csv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);downloadGstCsv("OMT-GSTR1-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Seller GSTIN","Invoice Date","Invoice No","Customer","Customer GSTIN","Taxable Value","GST Amount","Supply Type"],...gstReturnData.sales.map(x=>[gstReturnData.from,gstReturnData.to,gstReturnData.sellerGstin,x.date,x.invoice,x.party,x.gstin,x.taxable,x.tax,x.type])]);}
+  function exportGstr3bCsv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);const s=gstReturnData.salesTotals,p=gstReturnData.purchaseTotals;downloadGstCsv("OMT-GSTR3B-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Section","Taxable Value","IGST","CGST","SGST","Unverified GST"],[gstReturnData.from,gstReturnData.to,"Outward supplies",s.taxable,s.igst,s.cgst,s.sgst,s.unknown],[gstReturnData.from,gstReturnData.to,"Purchase ITC candidate - verify with GSTR-2B",p.taxable,p.igst,p.cgst,p.sgst,p.unknown]]);}
+
   async function refreshMasters() {
     await loadWorkspaceData();
   }
@@ -529,6 +559,8 @@
     const now = new Date();
     $("invoiceDate").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
     $("transactionDate").value = $("invoiceDate").value;
+    $("gstReturnTo").value = $("invoiceDate").value;
+    $("gstReturnFrom").value = $("invoiceDate").value.slice(0,7)+"-01";
     const today = $("invoiceDate").value;
     const fromDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000 - 29 * 86400000);
     $("reportFrom").value = fromDate.toISOString().slice(0,10);
@@ -651,6 +683,9 @@
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
+  $("buildGstReturns").addEventListener("click",()=>buildGstReturnSummary().catch(e=>setMessage("gstReturnMessage","GST Return डेटा लोड नहीं हुआ: "+e.message,true)));
+  $("exportGstr1").addEventListener("click",exportGstr1Csv);
+  $("exportGstr3b").addEventListener("click",exportGstr3bCsv);
   $("runDayBook").addEventListener("click", () => loadDayBook().catch(e => setMessage("businessMessage", "Day Book: " + e.message, true)));
   $("refreshFinancialReport").addEventListener("click", () => loadFinancialOverview().catch(e => setMessage("financialReportMessage", e.message, true)));
   $("refreshAccountingReports").addEventListener("click", () => loadAccountingReports().catch(e => setMessage("accountingReportsMessage", "Migration लागू करें या जाँचें: "+e.message, true)));
@@ -747,7 +782,7 @@
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
       daybook: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
       reports: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
-      accountingReports: hasPermission("reports")
+      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports")
     };
     if (!$(id) || allowed[id] === false) id = "gateway";
     const target = $(id);
@@ -776,7 +811,7 @@
     const link = event.target.closest('a[href^="#"]');
     if (!link || !document.querySelector("#appView "+link.getAttribute("href"))) return;
     const id = link.getAttribute("href").slice(1);
-    if (["ledger","daybook","reports","accountingReports"].includes(id) &&
+    if (["ledger","daybook","reports","accountingReports","gstReturns"].includes(id) &&
         !(currentRole === "admin" || currentPermissions.reports === true)) return;
     event.preventDefault();
     showPage(id);
