@@ -26,7 +26,20 @@
         <button type="submit" class="primary">Login</button>
       </form>
       <p id="loginMessage" class="message" role="status"></p>
-      <p class="hint">Admin और Employee दोनों अपने Supabase Email / Password से Login करें। Employee के लिए Admin को Supabase में business_members mapping और permissions सेट करनी होंगी।</p>
+      <button id="showSignup" class="secondary" type="button">नया Business Account बनाएँ</button>
+      <form id="signupForm" class="hidden">
+        <h2>नया Business Registration</h2>
+        <label for="signupBusinessName">Business / Company Name</label>
+        <input id="signupBusinessName" type="text" maxlength="120" placeholder="जैसे OM TRADERS" required>
+        <label for="signupEmail">Email</label>
+        <input id="signupEmail" type="email" autocomplete="email" placeholder="आपका ईमेल" required>
+        <label for="signupPassword">Password (कम से कम 8 अक्षर)</label>
+        <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="submit" class="primary">Create Account</button>
+        <button id="cancelSignup" class="secondary" type="button">वापस Login</button>
+      </form>
+      <p id="signupMessage" class="message" role="status"></p>
+      <p class="hint">हर ग्राहक का Login और Accounting Data अलग Owner Account में सुरक्षित रहता है। Employee को Admin द्वारा अलग से जोड़ा जाता है।</p>
     </section>
 
     <section id="appView" class="app-view hidden">
