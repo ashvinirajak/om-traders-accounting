@@ -28,6 +28,7 @@ AS $function$
     );
 $function$;
 
-REVOKE ALL ON FUNCTION public.has_business_permission(uuid, text) FROM PUBLIC;
+-- Revoke both the inherited PUBLIC grant and any legacy direct anon grant.
+REVOKE ALL ON FUNCTION public.has_business_permission(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.has_business_permission(uuid, text) TO authenticated;
 NOTIFY pgrst, 'reload schema';
