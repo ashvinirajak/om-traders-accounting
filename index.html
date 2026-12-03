@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#172554">
-  <title>AccuBooks | Complete Accounting Software</title>
-  <meta name="description" content="AccuBooks — Complete Accounting, Inventory, GST and Business Management Software.">
+  <title>LekhaNova | Complete Accounting Software</title>
+  <meta name="description" content="LekhaNova — Complete Accounting, Inventory, GST and Business Management Software.">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -15,7 +15,7 @@
   <main class="shell">
     <section id="loginView" class="auth-card">
       <div class="brand-mark">AB</div>
-      <p class="eyebrow">ACCUBOOKS</p>
+      <p class="eyebrow">LEKHANOVA</p>
       <h1>Complete Accounting Software</h1>
       <p class="muted">Accounting • Inventory • GST • Business Management</p>
       <form id="loginForm">
@@ -31,14 +31,14 @@
 
     <section id="appView" class="app-view hidden">
       <header class="topbar">
-        <div class="brand-lockup"><div class="brand-mark small">AB</div><div><strong>AccuBooks</strong><small>Complete Accounting Software</small></div></div>
+        <div class="brand-lockup"><div class="brand-mark small">LN</div><div><strong>LekhaNova</strong><small>Complete Accounting Software</small></div></div>
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
       <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a></nav>
 
       <section class="gateway-panel" id="gateway">
-        <div class="gateway-heading"><div><span>ACCUBOOKS WORKSPACE</span><h2>AccuBooks</h2><small>Accounting • Inventory • GST • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
+        <div class="gateway-heading"><div><span>LEKHANOVA WORKSPACE</span><h2>LekhaNova</h2><small>Accounting • Inventory • GST • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
         <div class="gateway-columns">
           <div class="gateway-group"><h3>TRANSACTIONS</h3>
             <a href="#billing"><kbd>F8</kbd><span><b>Sales</b><small>Sales Invoice बनाएं</small></span><i>›</i></a>
@@ -235,7 +235,7 @@
         <article class="panel"><h3>GSTR-1 • Outward Supplies</h3><div class="stats-grid"><article class="stat-card"><span>Taxable Value</span><strong id="gstr1Taxable">₹0.00</strong></article><article class="stat-card"><span>Output GST</span><strong id="gstr1Tax">₹0.00</strong></article><article class="stat-card"><span>Invoices</span><strong id="gstr1Count">0</strong></article><article class="stat-card"><span>Unverified State</span><strong id="gstr1Unknown">0</strong></article></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>GSTIN</th><th>Taxable ₹</th><th>GST ₹</th><th>Supply</th></tr></thead><tbody id="gstr1Rows"><tr><td colspan="7">अभी रिपोर्ट नहीं बनी।</td></tr></tbody></table></div></article>
         <article class="panel"><h3>GSTR-3B • Tax Liability & ITC</h3><div class="stats-grid"><article class="stat-card"><span>Outward Taxable</span><strong id="gstr3bOutward">₹0.00</strong></article><article class="stat-card"><span>Output GST</span><strong id="gstr3bOutput">₹0.00</strong></article><article class="stat-card"><span>Purchase GST (Indicative)</span><strong id="gstr3bItc">₹0.00</strong></article><article class="stat-card"><span>Net GST (Indicative)</span><strong id="gstr3bNet">₹0.00</strong></article></div><div class="table-wrap"><table><thead><tr><th>Section</th><th>Taxable ₹</th><th>IGST ₹</th><th>CGST ₹</th><th>SGST ₹</th><th>Unverified ₹</th></tr></thead><tbody id="gstr3bRows"><tr><td colspan="6">अभी रिपोर्ट नहीं बनी।</td></tr></tbody></table></div><p class="hint">Purchase GST केवल ITC candidate है, स्वतः eligible ITC नहीं। GSTR-2B, blocked credits, reverse charge, place-of-supply, credit/debit notes और adjustments मिलाए बिना इसे फाइल न करें।</p></article>
         <article class="panel"><h3>GSTR-2B Reconciliation • ITC Check</h3>
-          <p class="hint">GSTR-2B को नीचे दिए गए OM TRADERS CSV template headers के अनुसार upload करें। Portal की original Excel/JSON file सीधे import नहीं होती।</p>
+          <p class="hint">GSTR-2B को नीचे दिए गए LekhaNova CSV template headers के अनुसार upload करें। Portal की original Excel/JSON file सीधे import नहीं होती।</p>
           <div class="ledger-actions"><button id="downloadGstr2bTemplate" class="secondary" type="button">GSTR-2B CSV Template</button><label class="button secondary" for="gstr2bUpload">GSTR-2B CSV Upload</label><input id="gstr2bUpload" type="file" accept=".csv,text/csv" hidden><button id="exportGstr2bReconciliation" class="secondary" type="button">Reconciliation Report CSV</button></div>
           <p id="gstr2bMessage" class="message" role="status">पहले Return Summary बनाएं, फिर GSTR-2B template भरकर upload करें।</p>
           <div class="stats-grid"><article class="stat-card"><span>Matched</span><strong id="gstr2bMatched">0</strong></article><article class="stat-card"><span>Mismatch / Missing</span><strong id="gstr2bMismatch">0</strong></article><article class="stat-card"><span>ITC Marked Eligible</span><strong id="gstr2bEligible">₹0.00</strong></article><article class="stat-card"><span>Needs Review</span><strong id="gstr2bReview">0</strong></article></div>
@@ -294,7 +294,7 @@
           <div class="table-wrap"><table><thead><tr><th>Date</th><th>Size</th><th>Action</th></tr></thead><tbody id="backupHistory"><tr><td colspan="3">Loading…</td></tr></tbody></table></div>
         </article>
         <article class="panel"><h3>Restore from JSON Backup</h3>
-          <p class="hint">Restore से पहले वर्तमान डेटा का backup बनेगा। केवल इसी Owner खाते की OM TRADERS JSON backup file स्वीकार होगी। समान ID वाले records अपडेट होंगे; अतिरिक्त records delete नहीं होंगे।</p>
+          <p class="hint">Restore से पहले वर्तमान डेटा का backup बनेगा। केवल इसी Owner खाते की LekhaNova JSON backup file स्वीकार होगी। समान ID वाले records अपडेट होंगे; अतिरिक्त records delete नहीं होंगे।</p>
           <label class="button secondary" for="backupRestoreFile">Choose Backup JSON & Restore</label><input id="backupRestoreFile" type="file" accept=".json,application/json" hidden>
         </article>
       </section>
@@ -307,7 +307,7 @@
           <article class="module-card"><b>📊</b><h3>Reports</h3><p>Dashboard और business reports</p><span>Coming next</span></article>
         </div>
       </section>
-      <footer>AccuBooks • Complete Accounting Software</footer>
+      <footer>LekhaNova • Complete Accounting Software</footer>
     </section>
   </main>
 </body>

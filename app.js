@@ -939,7 +939,7 @@
     if(currentRole!=="admin" || !currentUser || currentUser.id!==businessOwnerId) throw new Error("Restore केवल Owner/Admin कर सकता है।");
     if(!file)return;
     const payload=JSON.parse(await file.text());
-    if(payload?.format!=="om-traders-backup" || payload?.version!==1 || payload?.ownerId!==businessOwnerId || !payload?.data) throw new Error("यह Backup file इस OM TRADERS Owner खाते की नहीं है।");
+    if(payload?.format!=="om-traders-backup" || payload?.version!==1 || payload?.ownerId!==businessOwnerId || !payload?.data) throw new Error("यह Backup file इस व्यवसाय के Owner खाते की नहीं है।");
     if(!confirm("Restore से पहले वर्तमान डेटा का backup बनेगा। समान ID वाले records overwrite होंगे। जारी रखें?"))return;
     await runBusinessBackup();
     for(const table of BACKUP_TABLES){

@@ -12,7 +12,7 @@
 .invoice-lines{display:grid;gap:10px}.invoice-lines .invoice-line{grid-template-columns:2fr 1fr 1fr .8fr auto;align-items:end;padding:12px;background:#f8faff;border:1px solid #e5eaf3;border-radius:12px}.invoice-lines .invoice-line label{font-size:12px}.invoice-lines .remove-line{min-height:40px}@media(max-width:850px){.invoice-lines .invoice-line{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.invoice-lines .invoice-line{grid-template-columns:1fr}}
 
 
-/* TallyPrime-inspired OM TRADERS workspace theme */
+/* TallyPrime-inspired LekhaNova accounting workspace theme */
 :root{font-family:Arial,"Noto Sans Devanagari",sans-serif;color:#20252b;background:#e8e8e8}
 body{background:#e8e8e8}
 .shell{width:min(1440px,100% - 20px);padding:10px 0 28px}
