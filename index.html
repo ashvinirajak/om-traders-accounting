@@ -4,8 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#172554">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="LekhaNova">
   <title>LekhaNova | Complete Accounting Software</title>
   <meta name="description" content="LekhaNova — Complete Accounting, Inventory, GST and Business Management Software.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -14,7 +20,7 @@
 <body>
   <main class="shell">
     <section id="loginView" class="auth-card">
-      <div class="brand-mark">AB</div>
+      <div class="brand-mark">LN</div>
       <p class="eyebrow">LEKHANOVA</p>
       <h1>Complete Accounting Software</h1>
       <p class="muted">Accounting • Inventory • GST • Business Management</p>
@@ -25,6 +31,7 @@
         <input id="password" type="password" autocomplete="current-password" placeholder="पासवर्ड" required>
         <button type="submit" class="primary">Login</button>
       </form>
+      <button id="installAppButton" class="secondary" type="button" hidden>Install LekhaNova App</button>
       <p id="loginMessage" class="message" role="status"></p>
       <p class="hint">Admin अपने खाते से Login करें। Business Owner, Employees पेज से स्टाफ को आमंत्रित करेगा; कर्मचारी ईमेल लिंक से अपना पासवर्ड सेट करेगा।</p>
     </section>
