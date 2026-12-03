@@ -61,6 +61,17 @@
       businessOwnerId = currentUser.id;
       currentRole = "admin";
       currentPermissions = {};
+      // First login after self-registration: provision this customer's own
+      // business profile. Existing owner records are left untouched.
+      const { data: existingBusiness, error: businessLookupError } = await client.from("businesses")
+        .select("owner_id").eq("owner_id", businessOwnerId).maybeSingle();
+      if (businessLookupError) throw businessLookupError;
+      if (!existingBusiness) {
+        const businessName = String(currentUser.user_metadata?.business_name || "My Business").trim().slice(0,120);
+        const { error: provisionError } = await client.from("businesses")
+          .insert({ owner_id: businessOwnerId, business_name: businessName || "My Business" });
+        if (provisionError) throw provisionError;
+      }
     } else {
       businessOwnerId = member.owner_id;
       currentRole = member.role || "employee";
@@ -964,6 +975,38 @@
     });
   }
 
+  $("showSignup").addEventListener("click", () => {
+    $("signupForm").classList.remove("hidden");
+    $("showSignup").classList.add("hidden");
+    $("signupMessage").textContent = "";
+  });
+  $("cancelSignup").addEventListener("click", () => {
+    $("signupForm").classList.add("hidden");
+    $("showSignup").classList.remove("hidden");
+    $("signupMessage").textContent = "";
+  });
+  $("signupForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!hasConfig) return setMessage("signupMessage", "Supabase configuration उपलब्ध नहीं है।", true);
+    const businessName = $("signupBusinessName").value.trim();
+    const email = $("signupEmail").value.trim();
+    const password = $("signupPassword").value;
+    if (!businessName) return setMessage("signupMessage", "Business Name भरें।", true);
+    if (password.length < 8) return setMessage("signupMessage", "Password कम से कम 8 अक्षर का होना चाहिए।", true);
+    const submit = $("signupForm").querySelector('button[type="submit"]');
+    submit.disabled = true;
+    setMessage("signupMessage", "Account बनाया जा रहा है…");
+    const { data, error } = await client.auth.signUp({
+      email, password, options: { data: { business_name: businessName } }
+    });
+    submit.disabled = false;
+    if (error) return setMessage("signupMessage", error.message, true);
+    if (data.session) {
+      setMessage("signupMessage", "Account बन गया। आपका Business Workspace तैयार हो रहा है…");
+    } else {
+      setMessage("signupMessage", "Registration request सफल। अपने Email में verification link खोलें, फिर इसी Email और Password से Login करें। पहली Login पर आपका अलग Business Workspace बनेगा।");
+    }
+  });
   $("loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!hasConfig) return showLogin("पहले config.js में Supabase publishable/anon key जोड़ें।");
