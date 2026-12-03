@@ -248,6 +248,20 @@
       <section class="workspace" id="voucherBook">
         <div class="section-heading"><div><p class="eyebrow">ACCOUNTING VOUCHERS</p><h2>Journal • Contra • Payment • Receipt</h2></div><span class="muted">Balanced double-entry posting</span></div>
         <article class="panel">
+          <div class="panel-heading"><h3>Chart of Accounts — Ledger Master</h3><span class="hint">Owner only • Existing ledgers remain unchanged</span></div>
+          <form id="accountLedgerForm" class="invoice-form">
+            <div class="form-row">
+              <div><label for="accountLedgerCode">Ledger Code *</label><input id="accountLedgerCode" maxlength="30" required placeholder="जैसे 6100"></div>
+              <div><label for="accountLedgerName">Ledger Name *</label><input id="accountLedgerName" maxlength="120" required placeholder="जैसे Office Rent"></div>
+              <div><label for="accountLedgerType">Account Group *</label><select id="accountLedgerType" required><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense" selected>Expense</option></select></div>
+            </div>
+            <button class="primary" type="submit">+ Create Ledger</button>
+            <p id="accountLedgerMessage" class="message" role="status"></p>
+          </form>
+          <div class="table-wrap"><table><thead><tr><th>Code</th><th>Ledger Name</th><th>Group</th></tr></thead><tbody id="accountLedgerRows"><tr><td colspan="3">Loading…</td></tr></tbody></table></div>
+          <p class="hint">इस चरण में नए Ledger बनाए जा सकते हैं। उपयोग हो चुके Ledger को rename/delete करने की सुविधा जानबूझकर बंद है ताकि पुराने vouchers और reports सुरक्षित रहें।</p>
+        </article>
+        <article class="panel">
           <form id="accountingVoucherForm" class="invoice-form">
             <div class="form-row">
               <div><label for="accountingVoucherType">Voucher Type</label><select id="accountingVoucherType"><option value="journal">Journal</option><option value="contra">Contra</option><option value="payment">Payment</option><option value="receipt">Receipt</option></select></div>
