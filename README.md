@@ -13,6 +13,7 @@ A responsive browser-based accounting workspace for OM TRADERS, built with HTML,
 - GST invoice / purchase bill print layout with CGST+SGST or IGST presentation when both GSTIN state codes are available
 - Party ledger, Payment / Receipt entry, outstanding summary and Day Book
 - Financial overview, Trial Balance, Profit & Loss and Balance Sheet from journal entries
+- Accounting voucher workflow: Journal, Contra, Payment and Receipt, with balanced debit/credit validation
 - GST Return preparation: posted-invoice GSTR-1 register, GSTR-3B tax summary, and CSV exports (not direct GST Portal filing)
 - Employee module visibility based on permissions
 
@@ -37,15 +38,16 @@ Apply the migrations in order in the Supabase SQL Editor:
 6. `supabase/migrations/20261202_business_members_self_read.sql`
 7. `supabase/migrations/20261201_employee_invoice_rpc_access.sql`
 8. `supabase/migrations/20261202_fix_cogs_purchase_discount.sql`
+9. `supabase/migrations/20261203_login_voucher_repair.sql`
 
-These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, or accounting reports.
+The final repair migration creates the permission helper and accounting voucher tables/RPC in dependency order. Take a database backup and review the migration before applying it. These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, vouchers, or accounting reports.
 
 ## Admin and Employee access
 
 - The business owner can sign in directly with Supabase email/password. If the owner has no `business_members` row, the app resolves the owner to their own Auth UUID and treats that session as Admin.
 - Employees use the same login form with their own Supabase Auth email/password.
 - Each employee must have a `business_members` row containing the business owner's UUID in `owner_id`, the employee's Auth UUID in `user_id`, a non-admin `role`, and a `permissions` JSON object. The self-read migration lets the employee resolve only their own membership row while the owner can read their business's membership rows.
-- Supported permission keys: `sales`, `purchase`, `parties`, `stock`, and `reports`.
+- Supported permission keys: `sales`, `purchase`, `parties`, `stock`, `reports`, and `vouchers`.
 - Employee account creation/invitation and membership assignment are currently managed in Supabase; there is no in-app invite-user screen yet.
 - The UI hides pages and controls the employee cannot access, but Supabase RLS and permission-checked RPC functions are the actual security boundary.
 
@@ -70,4 +72,4 @@ These SQL files are committed to GitHub; GitHub Pages does **not** apply them to
 
 ## Validation status
 
-Source-level checks cover JavaScript syntax, route-section IDs, duplicate HTML IDs, and the core invoice/stock/journal flow. A real signed-in browser test and confirmation of the live Supabase migration state are still required before calling the system production-ready.
+The latest GitHub Pages build and deploy workflow completed successfully. Source-level checks cover JavaScript syntax, route-section IDs, duplicate HTML IDs, and the core invoice/stock/journal flow. A real signed-in browser test and confirmation of the live Supabase migration state are still required before calling the system production-ready.
