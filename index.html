@@ -35,7 +35,7 @@
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
 
       <section class="gateway-panel" id="gateway">
         <div class="gateway-heading"><div><span>LEKHANOVA WORKSPACE</span><h2>LekhaNova</h2><small>Accounting • Inventory • GST • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
@@ -306,6 +306,34 @@
           <article class="module-card"><b>💳</b><h3>Payment / Receipt</h3><p>लेन-देन और outstanding</p><span>Coming next</span></article>
           <article class="module-card"><b>📊</b><h3>Reports</h3><p>Dashboard और business reports</p><span>Coming next</span></article>
         </div>
+      </section>
+
+      <section class="workspace" id="employeeManagement">
+        <div class="section-heading"><div><p class="eyebrow">TEAM ACCESS</p><h2>Employee Management</h2></div><button id="refreshEmployees" class="secondary" type="button">Refresh List</button></div>
+        <article class="panel">
+          <h3>नया Employee आमंत्रित करें</h3>
+          <form id="inviteEmployeeForm" class="entry-form">
+            <label for="employeeEmail">Employee Email *</label>
+            <input id="employeeEmail" type="email" autocomplete="off" maxlength="254" required placeholder="employee@example.com">
+            <p class="hint">Employee को invitation email मिलेगा। वह स्वयं password सेट करेगा; Owner उसका password नहीं देखेगा।</p>
+            <strong>काम की अनुमति चुनें</strong>
+            <div class="employee-permissions">
+              <label><input id="employeePermission_sales" type="checkbox"> Sales</label>
+              <label><input id="employeePermission_purchase" type="checkbox"> Purchase</label>
+              <label><input id="employeePermission_stock" type="checkbox"> Stock</label>
+              <label><input id="employeePermission_parties" type="checkbox"> Parties</label>
+              <label><input id="employeePermission_vouchers" type="checkbox"> Vouchers</label>
+              <label><input id="employeePermission_reports" type="checkbox"> Reports</label>
+            </div>
+            <button id="inviteEmployeeButton" class="primary" type="submit">Send Employee Invitation</button>
+            <p id="employeeMessage" class="message" role="status"></p>
+          </form>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h3>Employees & Permissions</h3><span class="hint">केवल Business Owner</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Email</th><th>Role</th><th>Permissions</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="employeeRows"><tr><td colspan="5">Employee list लोड हो रही है…</td></tr></tbody></table></div>
+        </article>
       </section>
       <footer>LekhaNova • Complete Accounting Software</footer>
     </section>
