@@ -655,6 +655,50 @@
     });
     updateAccountingVoucherTotals();
   }
+  // Quick templates for common expense and owner-capital journal entries.
+  // They only preselect ledgers; the user must enter and verify the amount.
+  function applyAccountingVoucherPreset(preset) {
+    const cashOrBankCode = preset.endsWith("-bank") ? "1010" : "1000";
+    const cashOrBank = accountingAccountsCache.find(a => String(a.account_code) === cashOrBankCode);
+    const expense = accountingAccountsCache.find(a =>
+      a.account_type === "expense" && /operating expenses/i.test(a.account_name || ""));
+    const capital = accountingAccountsCache.find(a =>
+      String(a.account_code) === "3000" || /owner capital/i.test(a.account_name || ""));
+    const isExpense = preset.startsWith("expense-");
+    const primary = isExpense ? expense : cashOrBank;
+    const secondary = isExpense ? cashOrBank : capital;
+    if (!primary || !secondary) {
+      setMessage("accountingVoucherMessage",
+        !cashOrBank ? (cashOrBankCode + " Cash/Bank ledger नहीं मिला।") :
+        (isExpense ? "Operating Expenses ledger नहीं मिला।" : "Owner Capital ledger नहीं मिला।"),
+        true);
+      return;
+    }
+    $("accountingVoucherType").value = "journal";
+    $("accountingVoucherNarration").value = isExpense
+      ? (cashOrBankCode === "1000" ? "Operating expense paid in cash" : "Operating expense paid through bank")
+      : (cashOrBankCode === "1000" ? "Owner capital introduced in cash" : "Owner capital introduced through bank");
+    if (!$("accountingVoucherDate").value) {
+      $("accountingVoucherDate").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,10);
+    }
+    $("accountingVoucherLines").innerHTML = "";
+    addAccountingVoucherLine();
+    addAccountingVoucherLine();
+    const rows = [...document.querySelectorAll(".accounting-voucher-line")];
+    rows[0].querySelector(".accounting-voucher-account").value = primary.id;
+    rows[1].querySelector(".accounting-voucher-account").value = secondary.id;
+    if (isExpense) {
+      rows[0].querySelector(".accounting-voucher-debit").value = "0";
+      rows[1].querySelector(".accounting-voucher-credit").value = "0";
+    } else {
+      rows[0].querySelector(".accounting-voucher-debit").value = "0";
+      rows[1].querySelector(".accounting-voucher-credit").value = "0";
+    }
+    rows[0].querySelector(isExpense ? ".accounting-voucher-debit" : ".accounting-voucher-debit").focus();
+    updateAccountingVoucherTotals();
+    setMessage("accountingVoucherMessage", "Template तैयार है। दोनों Ledger की राशि भरें; Debit और Credit बराबर होने पर ही Post करें।");
+  }
+
   function readAccountingVoucherLines() {
     return [...document.querySelectorAll(".accounting-voucher-line")].map(row => ({
       account_id: row.querySelector(".accounting-voucher-account").value,
@@ -1006,6 +1050,9 @@
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
   $("accountingVoucherForm").addEventListener("submit", saveAccountingVoucher);
+  document.querySelectorAll("[data-accounting-voucher-preset]").forEach(button => {
+    button.addEventListener("click", () => applyAccountingVoucherPreset(button.dataset.accountingVoucherPreset));
+  });
   $("addAccountingVoucherLine").addEventListener("click", addAccountingVoucherLine);
   $("refreshAccountingVouchers").addEventListener("click", () => loadAccountingVouchers().catch(e => setMessage("accountingVoucherMessage", e.message, true)));
   $("backupNowButton").addEventListener("click",()=>runBusinessBackup({download:true}).catch(e=>setMessage("backupMessage",e.message,true)));

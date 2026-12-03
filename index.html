@@ -254,6 +254,7 @@
               <div><label for="accountingVoucherDate">Date *</label><input id="accountingVoucherDate" type="date" required></div>
             </div>
             <label for="accountingVoucherNarration">Narration</label><input id="accountingVoucherNarration" maxlength="500" placeholder="लेन-देन का विवरण">
+            <div class="ledger-actions" aria-label="Quick voucher templates"><button class="secondary" type="button" data-accounting-voucher-preset="expense-cash">Expense (Cash)</button><button class="secondary" type="button" data-accounting-voucher-preset="expense-bank">Expense (Bank)</button><button class="secondary" type="button" data-accounting-voucher-preset="capital-cash">Capital Introduced (Cash)</button><button class="secondary" type="button" data-accounting-voucher-preset="capital-bank">Capital Introduced (Bank)</button></div><p class="hint">Quick template केवल Ledger चुनता है। वास्तविक राशि भरकर दोनों पक्ष जाँचें; Save & Post से पहले तारीख, narration और voucher number सत्यापित करें।</p>
             <div class="panel-heading"><h3>Ledger Entries</h3><button id="addAccountingVoucherLine" class="secondary" type="button">+ Add Ledger</button></div>
             <div id="accountingVoucherLines" class="invoice-lines"></div>
             <div class="invoice-total"><span>Total Debit: <strong id="accountingVoucherDebit">₹0.00</strong></span><span>Total Credit: <strong id="accountingVoucherCredit">₹0.00</strong></span><span>Difference: <strong id="accountingVoucherDifference">₹0.00</strong></span></div>
