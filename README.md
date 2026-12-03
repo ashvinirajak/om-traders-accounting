@@ -39,8 +39,10 @@ Apply the migrations in order in the Supabase SQL Editor:
 7. `supabase/migrations/20261201_employee_invoice_rpc_access.sql`
 8. `supabase/migrations/20261202_fix_cogs_purchase_discount.sql`
 9. `supabase/migrations/20261203_login_voucher_repair.sql`
+10. `supabase/migrations/20261203_include_manual_vouchers_in_reports.sql`
+11. `supabase/migrations/20261203_chart_of_accounts_ledger_creation.sql`
 
-The final repair migration creates the permission helper and accounting voucher tables/RPC in dependency order. Take a database backup and review the migration before applying it. These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, vouchers, or accounting reports.
+The voucher repair migration creates the permission helper and accounting voucher tables/RPC in dependency order. The financial-report migration adds posted manual voucher lines to Trial Balance, P&L and Balance Sheet. The Chart of Accounts migration grants the owner permission to create additional ledgers; existing ledgers and posted entries are not changed. Take a database backup and review the migration before applying it. These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, vouchers, or accounting reports.
 
 ## Admin and Employee access
 
