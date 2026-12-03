@@ -51,17 +51,24 @@
   // not necessarily to the employee's auth user ID.
   async function loadBusinessContext() {
     const { data: member, error } = await client.from("business_members")
-      .select("owner_id,role,permissions")
+      .select("owner_id,role,permissions,is_active")
       .eq("user_id", currentUser.id)
       .maybeSingle();
     if (error) throw error;
     // The owner can work directly under auth.uid(); linked employees need a
     // business_members row. Preserve the original Admin login in both cases.
-    if (!member?.owner_id) {
+    if (member && member.is_active === false) {
+      await client.auth.signOut();
+      throw new Error("आपका Employee Login बंद किया गया है। Business Owner से संपर्क करें।");
+    }
+    if (!member || (member.owner_id === currentUser.id && member.role === "admin")) {
+      // Some existing projects keep an explicit owner/admin membership row.
+      // Treat that row the same as a direct owner login.
       businessOwnerId = currentUser.id;
       currentRole = "admin";
       currentPermissions = {};
     } else {
+      if (!member.owner_id || member.owner_id === currentUser.id) throw new Error("Business membership mapping सही नहीं है।");
       businessOwnerId = member.owner_id;
       currentRole = member.role || "employee";
       currentPermissions = member.permissions || {};
@@ -80,12 +87,14 @@
     const canVoucher = can("sales") || can("purchase");
     const canViewOperationalReports = can("reports") && canVoucher;
     $("businessForm").hidden = !isAdmin;
+    if ($("employeeManagement")) $("employeeManagement").hidden = !(isAdmin && currentUser?.id === businessOwnerId);
     $("partyForm").hidden = !can("parties");
     $("productForm").hidden = !can("stock");
     $("partyRows").closest("article").hidden = !canReadParties;
     $("productRows").closest("article").hidden = !canReadProducts;
     const pageAccess = {
       gateway: true, dashboardPage: true,
+      employeeManagement: currentRole === "admin" && currentUser?.id === businessOwnerId,
       masters: canReadParties || canReadProducts,
       billing: canVoucher,
       accounts: canVoucher,
@@ -556,6 +565,57 @@
     await loadWorkspaceData();
   }
 
+
+  const EMPLOYEE_PERMISSION_KEYS = ["sales","purchase","stock","parties","vouchers","reports"];
+  async function callEmployeeManager(payload) {
+    const result = await client.functions.invoke("manage-employees", { body: payload });
+    if (result.error) throw result.error;
+    if (result.data?.error) throw new Error(result.data.error);
+    return result.data;
+  }
+  async function loadEmployees() {
+    if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) return;
+    const result = await callEmployeeManager({ action: "list" });
+    const rows = result.employees || [];
+    $("employeeRows").innerHTML = rows.length ? rows.map(employee => {
+      const active = employee.is_active !== false;
+      const permissions = EMPLOYEE_PERMISSION_KEYS.filter(key => employee.permissions?.[key] === true).join(", ") || "कोई अनुमति नहीं";
+      return "<tr><td><strong>" + escapeHtml(employee.email || "Email unavailable") + "</strong></td><td>" +
+        escapeHtml(employee.role || "employee") + "</td><td>" + escapeHtml(permissions) + "</td><td>" +
+        (active ? "Active" : "Deactivated") + "</td><td><button class='table-action' data-employee-toggle='" +
+        escapeHtml(employee.user_id) + "' data-active='" + (active ? "true" : "false") + "'>" +
+        (active ? "Deactivate" : "Activate") + "</button></td></tr>";
+    }).join("") : '<tr><td colspan="5">अभी कोई Employee नहीं है।</td></tr>';
+  }
+  async function inviteEmployee(event) {
+    event.preventDefault();
+    if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) return;
+    const email = $("employeeEmail").value.trim().toLowerCase();
+    const permissions = {};
+    EMPLOYEE_PERMISSION_KEYS.forEach(key => { permissions[key] = $("employeePermission_" + key).checked; });
+    const button = $("inviteEmployeeButton");
+    button.disabled = true;
+    setMessage("employeeMessage", "Invitation भेजा जा रहा है…");
+    try {
+      await callEmployeeManager({ action: "invite", email, permissions });
+      $("employeeEmail").value = "";
+      EMPLOYEE_PERMISSION_KEYS.forEach(key => { $("employeePermission_" + key).checked = false; });
+      setMessage("employeeMessage", "Invitation भेज दिया गया। Employee email से invite स्वीकार करके password सेट करेगा।");
+      await loadEmployees();
+    } catch (error) {
+      setMessage("employeeMessage", "Invite नहीं हुआ: " + (error.message || error), true);
+    } finally { button.disabled = false; }
+  }
+  async function toggleEmployee(userId, active) {
+    if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) return;
+    if (!confirm(active ? "इस Employee का access बंद करें?" : "इस Employee का access फिर चालू करें?")) return;
+    try {
+      await callEmployeeManager({ action: active ? "deactivate" : "activate", user_id: userId });
+      await loadEmployees();
+      setMessage("employeeMessage", active ? "Employee access बंद कर दिया गया।" : "Employee access चालू कर दिया गया।");
+    } catch (error) { setMessage("employeeMessage", "कार्य पूरा नहीं हुआ: " + (error.message || error), true); }
+  }
+
   // Load only modules the signed-in member is allowed to read. Supabase RLS
   // remains authoritative; a denied module must not turn into a failed login.
   function showAppNotice(message, isError = true) {
@@ -581,6 +641,9 @@
     const canVoucher = hasPermission("sales") || hasPermission("purchase");
 
     await run("Dashboard", loadDashboard);
+    if (currentRole === "admin" && currentUser?.id === businessOwnerId) {
+      await run("Employee list", loadEmployees);
+    }
     if (canReadParties) await run("Parties", loadParties);
     if (canReadProducts) await run("Products", loadProducts);
 
@@ -1013,6 +1076,13 @@
   });
   $("logoutButton").addEventListener("click", async () => { if (client) await client.auth.signOut(); });
 
+  $("inviteEmployeeForm").addEventListener("submit", inviteEmployee);
+  $("refreshEmployees").addEventListener("click", () => loadEmployees().catch(error =>
+    setMessage("employeeMessage", "List load नहीं हुई: " + (error.message || error), true)));
+  $("employeeRows").addEventListener("click", event => {
+    const button = event.target.closest("[data-employee-toggle]");
+    if (button) toggleEmployee(button.dataset.employeeToggle, button.dataset.active === "true");
+  });
   $("businessForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (currentRole !== "admin") return setMessage("businessMessage", "केवल Admin Business Profile बदल सकता है।", true);
@@ -1197,6 +1267,7 @@
   function showPage(id, updateHash = true) {
     const allowed = {
       gateway: true, dashboardPage: true,
+      employeeManagement: currentRole === "admin" && currentUser?.id === businessOwnerId,
       masters: hasPermission("parties") || hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
       billing: hasPermission("sales") || hasPermission("purchase"),
       accounts: hasPermission("sales") || hasPermission("purchase"),

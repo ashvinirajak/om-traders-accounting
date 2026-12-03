@@ -102,3 +102,5 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 .accounting-voucher-line input,.accounting-voucher-line select{width:100%;min-width:0;padding:8px;border:1px solid #aaa}
 @media(max-width:850px){.accounting-voucher-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.accounting-voucher-line{grid-template-columns:1fr}}
+
+.employee-permissions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #dce5f3;border-radius:12px}.employee-permissions label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650}.employee-permissions input{width:auto}@media(max-width:640px){.employee-permissions{grid-template-columns:repeat(2,minmax(0,1fr))}}
