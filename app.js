@@ -630,6 +630,8 @@
       .order("account_code", { ascending: true });
     if (error) throw error;
     accountingAccountsCache = data || [];
+    $("accountLedgerForm").hidden = currentRole !== "admin";
+    renderAccountingLedgers();
     document.querySelectorAll(".accounting-voucher-account").forEach(select => {
       const selected = select.value;
       select.innerHTML = '<option value="">Ledger चुनें</option>' + accountingAccountsCache
@@ -637,6 +639,44 @@
       select.value = selected;
     });
   }
+  function renderAccountingLedgers() {
+    const body = $("accountLedgerRows");
+    if (!body) return;
+    body.innerHTML = accountingAccountsCache.length ? accountingAccountsCache.map(a =>
+      '<tr><td>' + escapeHtml(a.account_code) + '</td><td><strong>' + escapeHtml(a.account_name) +
+      '</strong></td><td>' + escapeHtml(a.account_type) + '</td></tr>'
+    ).join("") : '<tr><td colspan="3">कोई Ledger नहीं मिला।</td></tr>';
+  }
+
+  async function saveAccountingLedger(event) {
+    event.preventDefault();
+    if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) {
+      return setMessage("accountLedgerMessage", "केवल Business Owner नया Ledger बना सकता है।", true);
+    }
+    const code = $("accountLedgerCode").value.trim();
+    const name = $("accountLedgerName").value.trim();
+    const type = $("accountLedgerType").value;
+    if (!/^[A-Za-z0-9._/-]{1,30}$/.test(code) || !name || name.length > 120) {
+      return setMessage("accountLedgerMessage", "Ledger Code (1–30 अक्षर) और Name (1–120 अक्षर) सही भरें।", true);
+    }
+    if (accountingAccountsCache.some(a => String(a.account_code).toLowerCase() === code.toLowerCase())) {
+      return setMessage("accountLedgerMessage", "यह Ledger Code पहले से मौजूद है।", true);
+    }
+    setMessage("accountLedgerMessage", "Ledger सेव हो रहा है…");
+    const { error } = await client.from("accounts").insert({
+      owner_id: businessOwnerId, account_code: code, account_name: name, account_type: type
+    });
+    if (error) return setMessage("accountLedgerMessage", "Ledger सेव नहीं हुआ: " + error.message, true);
+    $("accountLedgerForm").reset();
+    $("accountLedgerType").value = "expense";
+    try {
+      await loadAccountingVoucherMasters();
+      setMessage("accountLedgerMessage", "नया Ledger सफलतापूर्वक सेव हुआ। अब Voucher में चुन सकते हैं।");
+    } catch (refreshError) {
+      setMessage("accountLedgerMessage", "Ledger सेव हुआ, लेकिन सूची Refresh नहीं हुई: " + refreshError.message, true);
+    }
+  }
+
   function addAccountingVoucherLine() {
     const row = document.createElement("div");
     row.className = "invoice-line form-row accounting-voucher-line";
@@ -1049,6 +1089,7 @@
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
+  $("accountLedgerForm").addEventListener("submit", saveAccountingLedger);
   $("accountingVoucherForm").addEventListener("submit", saveAccountingVoucher);
   document.querySelectorAll("[data-accounting-voucher-preset]").forEach(button => {
     button.addEventListener("click", () => applyAccountingVoucherPreset(button.dataset.accountingVoucherPreset));
