@@ -61,7 +61,9 @@
       await client.auth.signOut();
       throw new Error("आपका Employee Login बंद किया गया है। Business Owner से संपर्क करें।");
     }
-    if (!member) {
+    if (!member || (member.owner_id === currentUser.id && member.role === "admin")) {
+      // Some existing projects keep an explicit owner/admin membership row.
+      // Treat that row the same as a direct owner login.
       businessOwnerId = currentUser.id;
       currentRole = "admin";
       currentPermissions = {};
