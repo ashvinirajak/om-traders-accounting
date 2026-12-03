@@ -1,6 +1,6 @@
-# AccuBooks — Complete Accounting Software
+# LekhaNova — Complete Accounting Software
 
-A responsive browser-based accounting workspace branded as AccuBooks, built with HTML, CSS, JavaScript and Supabase. Each business retains its own legal and trading name; AccuBooks is the software product name.
+A responsive browser-based accounting workspace branded as LekhaNova, built with HTML, CSS, JavaScript and Supabase. Each business retains its own legal and trading name; LekhaNova is the software product name.
 
 ## Current application modules
 
