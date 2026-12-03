@@ -1,6 +1,6 @@
-# OM Traders Online Accounting Software
+# AccuBooks — Complete Accounting Software
 
-A responsive browser-based accounting workspace for OM TRADERS, built with HTML, CSS, JavaScript and Supabase.
+A responsive browser-based accounting workspace branded as AccuBooks, built with HTML, CSS, JavaScript and Supabase. Each business retains its own legal and trading name; AccuBooks is the software product name.
 
 ## Current application modules
 
