@@ -16,7 +16,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers });
   try {
     if (origin && !allowedOrigins.has(origin)) return Response.json({ error: "Origin not allowed" }, { status: 403, headers });
-    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token) return Response.json({ error: "Login required" }, { status: 401, headers });
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "invite") {
       const email = String(body?.email || "").trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
         return Response.json({ error: "Valid employee email दर्ज करें।" }, { status: 400, headers });
       const supplied = body?.permissions && typeof body.permissions === "object" ? body.permissions : {};
       const permissions = Object.fromEntries(permissionKeys.map(key => [key, supplied[key] === true]));
