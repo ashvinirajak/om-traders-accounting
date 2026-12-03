@@ -75,3 +75,15 @@ The voucher repair migration creates the permission helper and accounting vouche
 ## Validation status
 
 The latest GitHub Pages build and deploy workflow completed successfully. Source-level checks cover JavaScript syntax, route-section IDs, duplicate HTML IDs, and the core invoice/stock/journal flow. A real signed-in browser test and confirmation of the live Supabase migration state are still required before calling the system production-ready.
+
+## Employee login setup (owner-managed invitations)
+
+Employee invitations use the Supabase Edge Function `manage-employees`. The service-role key stays server-side and must never be added to `config.js` or browser code.
+
+1. Apply `supabase/migrations/20261203_employee_management.sql` in the Supabase SQL Editor.
+2. Deploy `supabase/functions/manage-employees/index.ts` as the `manage-employees` Edge Function.
+3. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally `APP_SITE_URL=https://ashvinirajak.github.io/om-traders-accounting/`.
+4. Configure Supabase Auth email delivery/SMTP and allow the redirect URL `https://ashvinirajak.github.io/om-traders-accounting/`.
+5. Sign in as the business owner and open **Employees** to invite staff and manage access.
+
+Only the business owner can list, invite, activate, or deactivate employees. Deactivation preserves the membership and historical accounting data. Email invitations require configured Supabase Auth email delivery and may be rate-limited by the project's SMTP settings.
