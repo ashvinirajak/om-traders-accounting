@@ -15,6 +15,7 @@ declare
   v_user uuid := auth.uid();
   v_invoice public.invoices%rowtype;
   v_business_owner uuid;
+  v_legacy_single_company boolean := false;
   v_item record;
   v_stock numeric(14,3);
   v_items integer := 0;
@@ -30,8 +31,25 @@ begin
    where i.id = p_invoice_id
    for update;
 
-  if not found or v_invoice.business_id is null then
-    raise exception 'Invoice not found or company scope is missing';
+  if not found then
+    raise exception 'Invoice not found or access denied';
+  end if;
+
+  -- Backward compatibility for the existing single-company UI, which has not
+  -- yet started sending business_id. Never guess when an owner has multiple companies.
+  if v_invoice.business_id is null then
+    select b.id into v_invoice.business_id
+      from public.businesses b
+     where b.owner_id = v_invoice.owner_id;
+    if v_invoice.business_id is null then
+      raise exception 'Invoice company could not be resolved safely';
+    end if;
+    v_legacy_single_company := true;
+    update public.invoices
+       set business_id = v_invoice.business_id
+     where id = v_invoice.id
+       and owner_id = v_invoice.owner_id
+       and business_id is null;
   end if;
 
   select b.owner_id
@@ -60,6 +78,28 @@ begin
     raise exception 'Only Draft invoices can be posted';
   end if;
 
+  if v_legacy_single_company and v_invoice.party_id is not null then
+    update public.parties
+       set business_id = v_invoice.business_id
+     where id = v_invoice.party_id
+       and owner_id = v_business_owner
+       and business_id is null;
+    update public.invoice_items
+       set business_id = v_invoice.business_id
+     where invoice_id = v_invoice.id
+       and owner_id = v_business_owner
+       and business_id is null;
+  end if;
+
+  if exists (
+    select 1 from public.invoice_items ii
+     where ii.invoice_id = v_invoice.id
+       and (ii.owner_id <> v_business_owner
+         or ii.business_id is distinct from v_invoice.business_id)
+  ) then
+    raise exception 'Invoice items do not all belong to this company';
+  end if;
+
   if v_invoice.party_id is not null and not exists (
     select 1
       from public.parties p
@@ -82,6 +122,14 @@ begin
 
     if v_item.quantity is null or v_item.quantity <= 0 or v_item.product_id is null then
       raise exception 'Invoice contains an invalid item or quantity';
+    end if;
+
+    if v_legacy_single_company then
+      update public.products
+         set business_id = v_invoice.business_id
+       where id = v_item.product_id
+         and owner_id = v_business_owner
+         and business_id is null;
     end if;
 
     select p.current_stock
