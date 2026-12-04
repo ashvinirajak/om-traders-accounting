@@ -219,8 +219,8 @@
       const purchaseRate = Number(p.purchase_rate || 0);
       rows.push([p.name,p.sku || "",p.unit || "",stock,purchaseRate,Number(p.sale_rate || 0),Number((stock*purchaseRate).toFixed(2)),Number(p.gst_percent || 0)]);
     });
-    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
+    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
     const link=document.createElement("a");link.href=url;link.download="LekhaNova-Stock-Summary.csv";link.click();URL.revokeObjectURL(url);
   }
 
