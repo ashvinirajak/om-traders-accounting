@@ -199,7 +199,14 @@
     if (result.error) throw result.error;
     productsCache = result.data || [];
     renderProducts();
+    const historyProduct = $("stockHistoryProduct");
+    if (historyProduct) {
+      const selected = historyProduct.value;
+      historyProduct.innerHTML = '<option value="">सभी Products</option>' + productsCache.map(p => '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>').join("");
+      if (productsCache.some(p => p.id === selected)) historyProduct.value = selected;
+    }
     document.querySelectorAll(".line-product").forEach(select => { const current=select.value; select.innerHTML='<option value="">Product चुनें</option>'+productsCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join(""); select.value=current; });
+    if ($("stockHistoryRows")) await loadStockMovementHistory();
   }
   function renderProducts() {
     const q = $("productSearch").value.trim().toLowerCase();
@@ -234,6 +241,49 @@
         <td><span class="stock-status ${Number(p.current_stock ?? p.opening_stock ?? 0) <= 0 ? "empty" : "low"}">${Number(p.current_stock ?? p.opening_stock ?? 0) <= 0 ? "Out of stock" : "Reorder"}</span></td></tr>`).join("")
       : '<tr><td colspan="4">अभी कोई Low Stock item नहीं है।</td></tr>';
   }
+  async function loadStockMovementHistory() {
+    const body = $("stockHistoryRows");
+    if (!body || !client || !businessOwnerId) return;
+    if (!hasPermission("stock") && !hasPermission("sales") && !hasPermission("purchase")) {
+      body.innerHTML = '<tr><td colspan="7">आपको Stock History देखने की अनुमति नहीं है।</td></tr>';
+      return;
+    }
+    body.innerHTML = '<tr><td colspan="7">History लोड हो रही है…</td></tr>';
+    let query = client.from("stock_movements")
+      .select("id,product_id,movement_type,quantity,created_at,products(name,unit),invoices(invoice_no,invoice_date,invoice_type,parties(name))")
+      .eq("owner_id", businessOwnerId)
+      .order("created_at", { ascending: false })
+      .limit(250);
+    const productId = $("stockHistoryProduct").value;
+    const fromDate = $("stockHistoryFrom").value;
+    const toDate = $("stockHistoryTo").value;
+    if (productId) query = query.eq("product_id", productId);
+    if (fromDate) query = query.gte("created_at", new Date(fromDate + "T00:00:00").toISOString());
+    if (toDate) {
+      const nextDay = new Date(toDate + "T00:00:00");
+      nextDay.setDate(nextDay.getDate() + 1);
+      query = query.lt("created_at", nextDay.toISOString());
+    }
+    const { data, error } = await query;
+    if (error) {
+      body.innerHTML = '<tr><td colspan="7">Stock History लोड नहीं हुई: ' + escapeHtml(error.message) + '</td></tr>';
+      return;
+    }
+    const rows = data || [];
+    body.innerHTML = rows.length ? rows.map(row => {
+      const purchase = row.movement_type === "purchase";
+      const invoice = row.invoices || {};
+      const party = invoice.parties || {};
+      const date = row.created_at ? new Date(row.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+      return '<tr><td>' + escapeHtml(date) + '</td><td>' + escapeHtml(row.products?.name || "—") + '</td>' +
+        '<td>' + (purchase ? '<span class="stock-status healthy">Purchase</span>' : '<span class="stock-status low">Sales</span>') + '</td>' +
+        '<td>' + escapeHtml(invoice.invoice_no || "—") + '<small class="cell-sub">Bill date: ' + escapeHtml(invoice.invoice_date || "—") + '</small></td>' +
+        '<td>' + escapeHtml(party.name || "—") + '</td><td class="stock-quantity ' + (purchase ? "in" : "out") + '">' + (purchase ? "+" : "−") + Number(row.quantity || 0).toLocaleString("en-IN") + ' ' + escapeHtml(row.products?.unit || "") + '</td>' +
+        '<td>' + (purchase ? "Stock बढ़ा" : "Stock घटा") + '</td></tr>';
+    }).join("") : '<tr><td colspan="7">चुनी गई अवधि में कोई Stock Movement नहीं मिला।</td></tr>';
+    $("stockHistoryMessage").textContent = rows.length + " movements दिखाए गए (अधिकतम 250)।";
+  }
+
   async function loadInvoiceOptions(selectedId = "") {
     const party = $("invoiceParty");
     const type = $("invoiceType").value;
@@ -1320,6 +1370,10 @@
   $("ledgerPrint").addEventListener("click",()=>window.print());
   $("partySearch").addEventListener("input", renderParties);
   $("productSearch").addEventListener("input", renderProducts);
+  $("stockHistoryRefresh").addEventListener("click", () => loadStockMovementHistory());
+  $("stockHistoryProduct").addEventListener("change", () => loadStockMovementHistory());
+  $("stockHistoryFrom").addEventListener("change", () => loadStockMovementHistory());
+  $("stockHistoryTo").addEventListener("change", () => loadStockMovementHistory());
   $("partyRows").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-delete-party]");
     if (!button) return;
