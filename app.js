@@ -197,6 +197,11 @@
     document.querySelectorAll(".line-product").forEach(select => { const current=select.value; select.innerHTML='<option value="">Product चुनें</option>'+productsCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join(""); select.value=current; });
   }
   function renderProducts() {
+    const stockRows = productsCache.map(p => ({...p, stock:Number(p.current_stock ?? p.opening_stock ?? 0)}));
+    $("stockSummaryItems").textContent = stockRows.length;
+    $("stockSummaryZero").textContent = stockRows.filter(p => p.stock <= 0).length;
+    $("stockSummaryValue").textContent = money(stockRows.reduce((sum,p) => sum + p.stock * Number(p.purchase_rate || 0), 0));
+
     const q = $("productSearch").value.trim().toLowerCase();
     const rows = productsCache.filter(p => [p.name,p.sku,p.unit].some(v => String(v || "").toLowerCase().includes(q)));
     $("productRows").innerHTML = rows.length ? rows.map(p => `<tr>
@@ -206,6 +211,19 @@
       <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
+  function exportStockSummaryCsv() {
+    if (!hasPermission("stock")) return;
+    const rows = [["Product","SKU","Unit","Current Stock","Purchase Rate","Sale Rate","Estimated Stock Value","GST %"]];
+    productsCache.forEach(p => {
+      const stock = Number(p.current_stock ?? p.opening_stock ?? 0);
+      const purchaseRate = Number(p.purchase_rate || 0);
+      rows.push([p.name,p.sku || "",p.unit || "",stock,purchaseRate,Number(p.sale_rate || 0),Number((stock*purchaseRate).toFixed(2)),Number(p.gst_percent || 0)]);
+    });
+    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download="LekhaNova-Stock-Summary.csv";link.click();URL.revokeObjectURL(url);
+  }
+
   async function loadInvoiceOptions(selectedId = "") {
     const party = $("invoiceParty");
     const type = $("invoiceType").value;
@@ -1171,12 +1189,13 @@
     if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal)
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
     setMessage('invoiceMessage','Multi-item Draft सेव हो रहा है…');
-    const header={owner_id:businessOwnerId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
-    const {data:saved,error}=await client.from('invoices').insert(header).select('id').single();
+    const lines=v.lines.map(x=>({product_id:x.productId,quantity:x.qty,rate:x.rate,gst_percent:x.gst}));
+    const {data:saved,error}=await client.rpc('create_om_invoice_draft',{
+      p_owner_id:businessOwnerId,p_invoice_no:invoiceNo,p_invoice_type:$('invoiceType').value,
+      p_party_id:$('invoiceParty').value,p_invoice_date:$('invoiceDate').value,
+      p_discount:v.discount,p_notes:'Multi-item draft entry',p_lines:lines
+    });
     if(error)return setMessage('invoiceMessage',error.message,true);
-    const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
-    const {error:itemError}=await client.from('invoice_items').insert(items);
-    if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
     $('invoiceForm').reset(); const d=new Date(); $('invoiceDate').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); $('invoiceDiscount').value='0'; $('invoiceLines').innerHTML=''; addInvoiceLine(); await loadInvoiceOptions(); await loadDraftInvoices();
     setMessage('invoiceMessage','Multi-item Draft सफलतापूर्वक सेव हुआ। Posting से पहले सभी items जाँचें।');
   });
@@ -1214,6 +1233,7 @@
   $("ledgerParty").addEventListener("change",()=>loadPartyLedger().catch(e=>setMessage("ledgerMessage",e.message,true)));
   $("ledgerExport").addEventListener("click",()=>{if(window.omLedgerExport)window.omLedgerExport();});
   $("ledgerPrint").addEventListener("click",()=>window.print());
+  $("exportStockSummary").addEventListener("click", exportStockSummaryCsv);
   $("partySearch").addEventListener("input", renderParties);
   $("productSearch").addEventListener("input", renderProducts);
   $("partyRows").addEventListener("click", async (event) => {
@@ -1233,6 +1253,87 @@
     const { error } = await client.from("products").delete().eq("id", button.dataset.deleteProduct).eq("owner_id", businessOwnerId);
     if (error) return setMessage("productMessage", error.message, true);
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
+  });
+
+  // Searchable Go To launcher for fast navigation across permitted modules.
+  const goToItems = [
+    {label:"Gateway",detail:"मुख्य मेनू",page:"gateway"},
+    {label:"Dashboard",detail:"Business overview",page:"dashboardPage"},
+    {label:"Sales Invoice",detail:"नया Sales Bill",page:"billing",permission:"sales",focus:"invoiceNumber",type:"sale"},
+    {label:"Purchase Invoice",detail:"नया Purchase Bill",page:"billing",permission:"purchase",focus:"invoiceNumber",type:"purchase"},
+    {label:"Payment",detail:"Payment voucher",page:"accounts",permission:"purchase",focus:"transactionAmount",type:"payment"},
+    {label:"Receipt",detail:"Receipt voucher",page:"accounts",permission:"sales",focus:"transactionAmount",type:"receipt"},
+    {label:"Parties & Products",detail:"Customer, Supplier और Stock Items",page:"masters",permissionAny:["parties","stock","sales","purchase"]},
+    {label:"Party Ledger",detail:"Party-wise हिसाब",page:"ledger",permission:"reports"},
+    {label:"Day Book",detail:"दिनभर के लेन-देन",page:"daybook",permission:"reports"},
+    {label:"Financial Overview",detail:"Sales, Purchase और balances",page:"reports",permission:"reports"},
+    {label:"Trial Balance / P&L",detail:"Accounting reports",page:"accountingReports",permission:"reports"},
+    {label:"GST Returns",detail:"GSTR-1 और GSTR-3B",page:"gstReturns",permission:"reports"},
+    {label:"GST Tools & Calculator",detail:"GST calculator और quick calculator",page:"gstTools"}
+  ];
+  let goToActiveIndex = 0;
+  function goToAllowed(item) {
+    const can = key => currentRole === "admin" || currentPermissions[key] === true;
+    return (!item.permission || can(item.permission)) &&
+      (!item.permissionAny || item.permissionAny.some(can));
+  }
+  function renderGoToResults() {
+    const query = $("goToSearch").value.trim().toLowerCase();
+    const matches = goToItems.filter(item => goToAllowed(item) &&
+      (item.label + " " + item.detail).toLowerCase().includes(query));
+    goToActiveIndex = Math.min(goToActiveIndex, Math.max(0, matches.length - 1));
+    $("goToResults").innerHTML = matches.length ? matches.map((item,index) =>
+      '<button type="button" class="go-to-result" role="option" aria-selected="' +
+      (index === goToActiveIndex ? "true" : "false") + '" data-go-to-index="' +
+      goToItems.indexOf(item) + '"><span><strong>' + escapeHtml(item.label) +
+      '</strong><small>' + escapeHtml(item.detail) + '</small></span><small>Open ↵</small></button>'
+    ).join("") : '<p class="hint">कोई उपलब्ध विकल्प नहीं मिला।</p>';
+  }
+  function closeGoTo() {
+    $("goToDialog").classList.add("hidden");
+    $("goToButton").focus({preventScroll:true});
+  }
+  function openGoTo() {
+    if ($("appView").classList.contains("hidden")) return;
+    $("goToDialog").classList.remove("hidden");
+    $("goToSearch").value = "";
+    goToActiveIndex = 0;
+    renderGoToResults();
+    $("goToSearch").focus();
+  }
+  function selectGoTo(index) {
+    const item = goToItems[index];
+    if (!item || !goToAllowed(item)) return;
+    if (item.type) {
+      const field = item.type === "sale" || item.type === "purchase" ? "invoiceType" : "transactionType";
+      $(field).value = item.type;
+      $(field).dispatchEvent(new Event("change"));
+    }
+    closeGoTo();
+    showPage(item.page);
+    if (item.focus && $(item.focus)) window.setTimeout(() => $(item.focus).focus({preventScroll:true}), 120);
+  }
+  $("goToButton").addEventListener("click", openGoTo);
+  $("goToClose").addEventListener("click", closeGoTo);
+  $("goToSearch").addEventListener("input", () => { goToActiveIndex = 0; renderGoToResults(); });
+  $("goToResults").addEventListener("click", event => {
+    const button = event.target.closest("[data-go-to-index]");
+    if (button) selectGoTo(Number(button.dataset.goToIndex));
+  });
+  $("goToDialog").addEventListener("click", event => {
+    if (event.target === $("goToDialog")) closeGoTo();
+  });
+  $("goToSearch").addEventListener("keydown", event => {
+    const count = $("goToResults").querySelectorAll("[data-go-to-index]").length;
+    if (event.key === "ArrowDown" && count) { event.preventDefault(); goToActiveIndex = (goToActiveIndex + 1) % count; renderGoToResults(); }
+    else if (event.key === "ArrowUp" && count) { event.preventDefault(); goToActiveIndex = (goToActiveIndex - 1 + count) % count; renderGoToResults(); }
+    else if (event.key === "Enter" && count) { event.preventDefault(); const b=$("goToResults").querySelectorAll("[data-go-to-index]")[goToActiveIndex]; if(b)selectGoTo(Number(b.dataset.goToIndex)); }
+    else if (event.key === "Escape") { event.preventDefault(); closeGoTo(); }
+  });
+  document.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" &&
+        !$("appView").classList.contains("hidden")) { event.preventDefault(); openGoTo(); }
+    else if (event.key === "Escape" && !$("goToDialog").classList.contains("hidden")) { event.preventDefault(); closeGoTo(); }
   });
 
   // Tally-style keyboard navigation. Never steal keys while the user is typing.

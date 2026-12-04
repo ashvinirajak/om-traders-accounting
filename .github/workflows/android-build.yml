@@ -57,6 +57,9 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Verify accounting and release readiness
+        run: npm run test:readiness
+
       - name: Prepare bundled web app
         run: npm run android:prepare
 
