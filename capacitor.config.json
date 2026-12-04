@@ -1,0 +1,9 @@
+{
+  "appId": "com.ashvinirajak.lekhanova",
+  "appName": "LekhaNova",
+  "webDir": "www",
+  "backgroundColor": "#f3f6fb",
+  "android": {
+    "allowMixedContent": false
+  }
+}
