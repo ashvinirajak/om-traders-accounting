@@ -43,7 +43,7 @@
         <button id="logoutButton" class="secondary">Logout</button>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
 
       <section class="gateway-panel" id="gateway">
         <div class="gateway-heading"><div><span>LEKHANOVA WORKSPACE</span><h2>LekhaNova</h2><small>Accounting • Inventory • GST • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
@@ -63,7 +63,7 @@
           <div class="gateway-group"><h3>REPORTS</h3>
             <a href="#daybook"><kbd>D</kbd><span><b>Day Book</b><small>दिनभर के लेन-देन</small></span><i>›</i></a>
             <a href="#reports"><kbd>B</kbd><span><b>Balance & Financial</b><small>Financial Overview</small></span><i>›</i></a>
-            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a><a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B</small></span><i>›</i></a><a href="#backups"><kbd>BK</kbd><span><b>Data Backup</b><small>Automatic & Manual Backup</small></span><i>›</i></a>
+            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a><a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B</small></span><i>›</i></a><a href="#gstTools"><kbd>GST</kbd><span><b>GST Calculator</b><small>GST amount और tax split</small></span><i>›</i></a><a href="#gstTools"><kbd>CALC</kbd><span><b>Calculator</b><small>Quick business calculations</small></span><i>›</i></a><a href="#backups"><kbd>BK</kbd><span><b>Data Backup</b><small>Automatic & Manual Backup</small></span><i>›</i></a>
           </div>
         </div>
         <div class="gateway-bottom"><span><b>Quick Start</b> — किसी विकल्प पर क्लिक करके काम शुरू करें</span><a href="#dashboardPage">Open Dashboard ›</a></div>
@@ -290,6 +290,40 @@
           <div class="panel-heading"><h3>Voucher Register</h3><button id="refreshAccountingVouchers" class="secondary" type="button">Refresh</button></div><p class="hint">इस Register में नए Journal/Contra/Payment/Receipt vouchers के साथ पुराने posted Sales/Purchase invoices और Receipt/Payment transactions भी दिखेंगे। पुराने records के Debit/Credit कॉलम में केवल document amount का सार दिखता है; उनका पूरा ledger impact Trial Balance में है। पुराने records दोबारा post नहीं किए जाते।</p>
           <div class="table-wrap"><table><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Narration</th><th>Debit ₹</th><th>Credit ₹</th><th>Status</th></tr></thead><tbody id="accountingVoucherRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
         </article>
+      </section>
+      <section class="workspace" id="gstTools">
+        <div class="section-heading"><div><p class="eyebrow">QUICK TOOLS</p><h2>GST Calculator & Calculator</h2></div><span class="muted">बिना voucher save किए गणना करें</span></div>
+        <div class="workspace-grid">
+          <article class="panel">
+            <h3>🧾 GST Calculator</h3>
+            <form id="gstQuickForm" class="entry-form">
+              <label for="gstQuickAmount">राशि (₹)</label><input id="gstQuickAmount" type="number" min="0" step="0.01" value="1000" inputmode="decimal">
+              <div class="form-row">
+                <div><label for="gstQuickRate">GST Rate</label><select id="gstQuickRate"><option value="0">0%</option><option value="0.1">0.1%</option><option value="0.25">0.25%</option><option value="3">3%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></div>
+                <div><label for="gstQuickMode">राशि का प्रकार</label><select id="gstQuickMode"><option value="exclusive">GST के बिना (Add GST)</option><option value="inclusive">GST सहित (Remove GST)</option></select></div>
+              </div>
+              <label for="gstQuickPlace">Supply Type</label><select id="gstQuickPlace"><option value="intra">Same State – CGST + SGST</option><option value="inter">Other State – IGST</option></select>
+              <div class="invoice-total gst-quick-results" aria-live="polite">
+                <span>Taxable Value <strong id="gstQuickTaxable">₹0.00</strong></span><span>CGST <strong id="gstQuickCgst">₹0.00</strong></span><span>SGST <strong id="gstQuickSgst">₹0.00</strong></span><span>IGST <strong id="gstQuickIgst">₹0.00</strong></span><span>GST Total <strong id="gstQuickTax">₹0.00</strong></span><span>Grand Total <strong id="gstQuickTotal">₹0.00</strong></span>
+              </div>
+              <p class="hint">यह quick estimate है। सही tax treatment के लिए place of supply, GST rate और invoice details सत्यापित करें।</p>
+            </form>
+          </article>
+          <article class="panel">
+            <h3>🧮 Calculator</h3>
+            <div class="quick-calculator">
+              <output id="quickCalcDisplay" class="quick-calc-display" aria-live="polite">0</output>
+              <div class="quick-calc-grid">
+                <button type="button" class="secondary" data-calc-key="clear">AC</button><button type="button" class="secondary" data-calc-key="back">⌫</button><button type="button" class="secondary" data-calc-key="percent">%</button><button type="button" class="secondary calc-operator" data-calc-key="/">÷</button>
+                <button type="button" data-calc-key="7">7</button><button type="button" data-calc-key="8">8</button><button type="button" data-calc-key="9">9</button><button type="button" class="calc-operator" data-calc-key="*">×</button>
+                <button type="button" data-calc-key="4">4</button><button type="button" data-calc-key="5">5</button><button type="button" data-calc-key="6">6</button><button type="button" class="calc-operator" data-calc-key="-">−</button>
+                <button type="button" data-calc-key="1">1</button><button type="button" data-calc-key="2">2</button><button type="button" data-calc-key="3">3</button><button type="button" class="calc-operator" data-calc-key="+">+</button>
+                <button type="button" class="calc-zero" data-calc-key="0">0</button><button type="button" data-calc-key=".">.</button><button type="button" class="calc-equals" data-calc-key="=">=</button>
+              </div>
+            </div>
+            <p class="hint">जोड़, घटाव, गुणा, भाग और प्रतिशत। यह calculator केवल गणना करता है; कोई accounting entry सेव नहीं करता।</p>
+          </article>
+        </div>
       </section>
       <section class="workspace" id="backups">
         <div class="section-heading"><div><p class="eyebrow">DATA PROTECTION</p><h2>Backup & Restore</h2></div><span class="muted">Owner / Admin only</span></div>

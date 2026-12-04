@@ -1275,7 +1275,7 @@
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
       daybook: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
       reports: hasPermission("reports") && (hasPermission("sales") || hasPermission("purchase")),
-      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports"), backup: currentRole === "admin" && currentUser?.id === businessOwnerId
+      accountingReports: hasPermission("reports"), gstReturns: hasPermission("reports"), gstTools: true, backup: currentRole === "admin" && currentUser?.id === businessOwnerId
     };
     if (!$(id) || allowed[id] === false) id = "gateway";
     const target = $(id);
@@ -1314,6 +1314,64 @@
     const id = location.hash.slice(1);
     if (id && $(id)) showPage(id,false);
   });
+
+  // Standalone GST calculator: no accounting records are created or changed.
+  const gstQuickInputs = ["gstQuickAmount","gstQuickRate","gstQuickMode","gstQuickPlace"];
+  function updateQuickGst() {
+    const amount = Math.max(0, Number($("gstQuickAmount").value) || 0);
+    const rate = Math.max(0, Number($("gstQuickRate").value) || 0);
+    const inclusive = $("gstQuickMode").value === "inclusive";
+    const taxable = inclusive ? (rate ? amount / (1 + rate / 100) : amount) : amount;
+    const tax = inclusive ? amount - taxable : taxable * rate / 100;
+    const roundedTaxable = Math.round((taxable + Number.EPSILON) * 100) / 100;
+    const roundedTax = Math.round((tax + Number.EPSILON) * 100) / 100;
+    const intra = $("gstQuickPlace").value === "intra";
+    const cgst = intra ? Math.round((roundedTax / 2 + Number.EPSILON) * 100) / 100 : 0;
+    const sgst = intra ? Math.round((roundedTax - cgst + Number.EPSILON) * 100) / 100 : 0;
+    const igst = intra ? 0 : roundedTax;
+    const total = inclusive ? Math.round((amount + Number.EPSILON) * 100) / 100 : Math.round((roundedTaxable + roundedTax + Number.EPSILON) * 100) / 100;
+    const money = n => "₹" + n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+    $("gstQuickTaxable").textContent=money(roundedTaxable);
+    $("gstQuickCgst").textContent=money(cgst);
+    $("gstQuickSgst").textContent=money(sgst);
+    $("gstQuickIgst").textContent=money(igst);
+    $("gstQuickTax").textContent=money(roundedTax);
+    $("gstQuickTotal").textContent=money(total);
+  }
+  gstQuickInputs.forEach(id => $(id)?.addEventListener("input",updateQuickGst));
+  gstQuickInputs.forEach(id => $(id)?.addEventListener("change",updateQuickGst));
+  updateQuickGst();
+
+  // Basic four-function calculator; avoids eval and handles divide-by-zero safely.
+  const calcDisplay = $("quickCalcDisplay");
+  if (calcDisplay) {
+    let shown="0", stored=null, operator=null, replace=true;
+    const renderCalc=()=>{calcDisplay.textContent=shown;};
+    const clean=n=>{if(!Number.isFinite(n))return "Error";const v=Number(n.toPrecision(12));return String(v);};
+    const calculate=(a,b,op)=>op==="+"?a+b:op==="-"?a-b:op==="*"?a*b:op==="/"? (b===0?NaN:a/b):b;
+    function calcKey(key) {
+      if (/^\d$/.test(key)) { shown=replace||shown==="0"||shown==="Error"?key:shown+key;replace=false; }
+      else if (key===".") { if(replace||shown==="Error"){shown="0.";replace=false;}else if(!shown.includes("."))shown+="."; }
+      else if (key==="clear") {shown="0";stored=null;operator=null;replace=true;}
+      else if (key==="back") {shown=replace?"0":(shown.length>1?shown.slice(0,-1):"0");if(shown==="-0")shown="0";}
+      else if (key==="percent") {shown=clean(Number(shown)/100);replace=true;}
+      else if (["+","-","*","/"].includes(key)) {if(operator&&!replace){shown=clean(calculate(stored,Number(shown),operator));}stored=Number(shown);operator=key;replace=true;}
+      else if (key==="=") {if(operator!==null&&stored!==null){shown=clean(calculate(stored,Number(shown),operator));stored=null;operator=null;replace=true;}}
+      renderCalc();
+    }
+    document.querySelectorAll("[data-calc-key]").forEach(button=>button.addEventListener("click",()=>calcKey(button.dataset.calcKey)));
+    document.addEventListener("keydown",event=>{
+      if($("appView").classList.contains("hidden"))return;
+      const target=event.target;
+      if(target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))return;
+      const key=event.key;
+      if(/^\d$/.test(key)||[".","+","-","*","/","="].includes(key)){calcKey(key);event.preventDefault();}
+      else if(key==="Enter"){calcKey("=");event.preventDefault();}
+      else if(key==="Backspace"){calcKey("back");event.preventDefault();}
+      else if(key==="Escape"){calcKey("clear");}
+    });
+    renderCalc();
+  }
 
   start();
 })();
