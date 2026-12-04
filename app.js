@@ -435,7 +435,7 @@
       .select("*,parties(name,address,gstin,phone),invoice_items(quantity,rate,gst_percent,amount,description,products(name,hsn_code,unit))")
       .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
     if (error) { win.close(); alert("Invoice load नहीं हुआ: " + error.message); return; }
-    const { data: biz } = await client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", businessOwnerId).maybeSingle();
+    const { data: biz } = await client.from("businesses").select("business_name,address,phone,gstin").eq("id", currentBusinessId).maybeSingle();
     const party = inv.parties || {}, businessName = biz?.business_name || "OM TRADERS";
     const taxableTotal = Number(inv.subtotal || 0), gstTotal = Number(inv.tax_amount || 0);
     const discount = Number(inv.discount || 0), grandTotal = Number(inv.total_amount || 0);
@@ -1367,6 +1367,11 @@
       .order("created_at", { ascending: true });
     if (listError) return setMessage("newCompanyMessage", "Company बन गई, लेकिन सूची Refresh नहीं हुई: " + listError.message, true);
     accessibleBusinesses = data || [];
+    if (!currentBusinessId && newId) {
+      currentBusinessId = newId;
+      localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
+      await loadDashboard();
+    }
     renderAccessibleCompanies();
     $("newCompanyForm").reset();
     setMessage("newCompanyMessage", "नई Company सफलतापूर्वक बन गई। पुराने OM TRADERS को Active रखा है; Company Switch अलग सुरक्षा जाँच के बाद चालू होगा।");
