@@ -40,9 +40,14 @@
     <section id="appView" class="app-view hidden">
       <header class="topbar">
         <div class="brand-lockup"><div class="brand-mark small">LN</div><div><strong>LekhaNova</strong><small>Complete Accounting Software</small></div></div>
-        <button id="logoutButton" class="secondary">Logout</button>
+        <div class="topbar-actions"><button id="goToButton" class="secondary" type="button" aria-haspopup="dialog" aria-controls="goToDialog">Go To <kbd>Ctrl+K</kbd></button><button id="logoutButton" class="secondary">Logout</button></div>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
+      <section id="goToDialog" class="go-to-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="goToTitle">
+        <div class="go-to-card"><div class="go-to-heading"><strong id="goToTitle">Go To</strong><button id="goToClose" class="secondary" type="button" aria-label="Close">✕</button></div>
+          <label class="sr-only" for="goToSearch">मेनू खोजें</label><input id="goToSearch" type="search" autocomplete="off" placeholder="Sales, Purchase, Ledger, GST…">
+          <div id="goToResults" class="go-to-results" role="listbox" aria-label="मेनू विकल्प"></div><small>↑ ↓ से चुनें · Enter खोलें · Esc बंद करें</small></div>
+      </section>
       <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
 
       <section class="gateway-panel" id="gateway">
