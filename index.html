@@ -145,6 +145,16 @@
           <div class="panel-heading"><h3>⚠️ Reorder / Low Stock Items</h3><span class="muted">Alert level product-wise</span></div>
           <div class="table-wrap"><table><thead><tr><th>Product</th><th>Available</th><th>Alert At</th><th>Status</th></tr></thead><tbody id="lowStockRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
         </article>
+        <article class="panel stock-history-panel" id="stockMovementHistory">
+          <div class="panel-heading"><div><h3>📋 Stock Movement History</h3><p class="hint">हर Purchase और Sales की तारीखवार जानकारी</p></div><button type="button" class="secondary" id="stockHistoryRefresh">Refresh</button></div>
+          <div class="stock-history-filters">
+            <div><label for="stockHistoryProduct">Product</label><select id="stockHistoryProduct"><option value="">सभी Products</option></select></div>
+            <div><label for="stockHistoryFrom">From Date</label><input id="stockHistoryFrom" type="date"></div>
+            <div><label for="stockHistoryTo">To Date</label><input id="stockHistoryTo" type="date"></div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Movement Date</th><th>Product</th><th>Type</th><th>Invoice</th><th>Party</th><th>Quantity</th><th>Effect</th></tr></thead><tbody id="stockHistoryRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+          <p id="stockHistoryMessage" class="hint" role="status"></p>
+        </article>
       </section>
       <section class="workspace invoice-workspace" id="billing">
         <div class="section-heading"><div><p class="eyebrow">BILLING</p><h2>Sales & Purchase Entry</h2></div><span class="muted">पहले Draft सुरक्षित होगा</span></div>
