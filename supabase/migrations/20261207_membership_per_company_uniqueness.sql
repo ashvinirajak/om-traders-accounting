@@ -1,0 +1,31 @@
+-- Allow one employee to belong to multiple companies owned by the same user.
+-- Depends on 20261205_multi_company_scope_foundation.sql and
+-- 20261206_multi_company_membership_primitives.sql.
+-- Guarded: refuse to remove the legacy uniqueness rule if any membership
+-- cannot be assigned to a company. No membership rows are deleted or rewritten.
+
+begin;
+
+do $$
+begin
+  if exists (
+    select 1
+    from public.business_members
+    where business_id is null
+  ) then
+    raise exception
+      'Cannot enable per-company memberships: business_members contains rows without business_id. Backfill and verify these rows first.';
+  end if;
+end
+$$;
+
+-- The old constraint (owner_id, user_id) prevents the same employee from
+-- joining two companies owned by the same account.
+alter table public.business_members
+  drop constraint if exists business_members_owner_id_user_id_key;
+
+-- Enforce uniqueness within each company instead.
+create unique index if not exists business_members_business_user_uidx
+  on public.business_members (business_id, user_id);
+
+commit;
