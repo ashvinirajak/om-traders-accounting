@@ -20,7 +20,7 @@ const migrations = [
 for (const path of migrations) read(path);
 
 const checks = [
-  ["Invoice draft writes header and item rows", /from\(['"]invoices['"]\)\.insert\(header\)/.test(app) && /from\(['"]invoice_items['"]\)\.insert\(items\)/.test(app)],
+  ["Invoice draft uses an atomic permission-checked RPC", /create_om_invoice_draft/.test(app) && existsSync("supabase/migrations/20261204_employee_invoice_draft_rpc.sql")],
   ["Saved drafts and posted invoices reload for the current business", /async function loadDraftInvoices\(\)/.test(app) && /\.eq\(['"]owner_id['"],\s*businessOwnerId\)/.test(app) && /\.in\(['"]status['"],\s*\[['"]draft['"],\s*['"]posted['"]\]\)/.test(app)],
   ["Invoice item details are loaded for printing", /invoice_items\(quantity,rate,gst_percent,amount,description/.test(app)],
   ["Invoice posting is delegated to the stock/accounting RPC", /rpc\(['"]post_om_invoice['"]/.test(app)],
