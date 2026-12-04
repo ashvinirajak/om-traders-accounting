@@ -76,3 +76,23 @@ USING(EXISTS(SELECT 1 FROM public.invoices i WHERE i.id=invoice_items.invoice_id
 DROP POLICY IF EXISTS business_members_business_profile_read ON public.businesses;
 CREATE POLICY business_members_business_profile_read ON public.businesses FOR SELECT TO authenticated
 USING(public.has_business_permission(owner_id,'sales') OR public.has_business_permission(owner_id,'purchase') OR public.has_business_permission(owner_id,'reports'));
+
+-- Disabled employee/admin memberships must not retain member-management access.
+CREATE OR REPLACE FUNCTION public.is_business_admin(business_owner uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.business_members bm
+    WHERE bm.owner_id = business_owner
+      AND bm.user_id = (SELECT auth.uid())
+      AND bm.role = 'admin'
+      AND bm.is_active IS TRUE
+  );
+$function$;
+REVOKE ALL ON FUNCTION public.is_business_admin(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_business_admin(uuid) TO authenticated;
