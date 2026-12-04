@@ -206,11 +206,35 @@
       <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
-  async function loadInvoiceOptions() {
+  async function loadInvoiceOptions(selectedId = "") {
     const party = $("invoiceParty");
     const type = $("invoiceType").value;
     const eligible = partiesCache.filter(p => type === "sale" ? ["customer","both"].includes(p.party_type) : ["supplier","both"].includes(p.party_type));
     party.innerHTML = '<option value="">Party चुनें</option>' + eligible.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+    if (selectedId && eligible.some(p => p.id === selectedId)) party.value = selectedId;
+    $("quickAddPartyPanel").hidden = true;
+    $("quickPartyMessage").textContent = "";
+  }
+  async function saveQuickInvoiceParty() {
+    if (!currentUser) return;
+    if (!hasPermission("parties")) return setMessage("quickPartyMessage", "आपको नई Party जोड़ने की अनुमति नहीं है। Admin से Parties permission लें।", true);
+    const name = $("quickPartyName").value.trim();
+    if (!name) return setMessage("quickPartyMessage", "Party का नाम भरें।", true);
+    const type = $("invoiceType").value === "sale" ? "customer" : "supplier";
+    setMessage("quickPartyMessage", "Party सेव हो रही है…");
+    const payload = { owner_id: businessOwnerId, name, party_type: type,
+      phone: $("quickPartyPhone").value.trim() || null,
+      gstin: $("quickPartyGstin").value.trim().toUpperCase() || null,
+      address: $("quickPartyAddress").value.trim() || null, opening_balance: 0 };
+    const { data, error } = await client.from("parties").insert(payload).select("id").single();
+    if (error) return setMessage("quickPartyMessage", "Party सेव नहीं हुई: " + error.message, true);
+    await refreshMasters();
+    await loadInvoiceOptions(data.id);
+    $("quickPartyName").value = "";
+    $("quickPartyPhone").value = "";
+    $("quickPartyGstin").value = "";
+    $("quickPartyAddress").value = "";
+    setMessage("invoiceMessage", "नया " + (type === "customer" ? "Customer" : "Supplier") + " सेव होकर Invoice में चुन लिया गया।");
   }
   async function loadDraftInvoices() {
     const { data, error } = await client.from("invoices")
@@ -1131,6 +1155,13 @@
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
+  $("quickAddPartyToggle").addEventListener("click", () => {
+    if (!hasPermission("parties")) return setMessage("quickPartyMessage", "नई Party जोड़ने के लिए Admin से Parties permission लें।", true);
+    $("quickAddPartyPanel").hidden = !$("quickAddPartyPanel").hidden;
+    if (!$("quickAddPartyPanel").hidden) $("quickPartyName").focus();
+  });
+  $("quickAddPartyCancel").addEventListener("click", () => { $("quickAddPartyPanel").hidden = true; $("quickPartyMessage").textContent = ""; });
+  $("quickAddPartySave").addEventListener("click", () => saveQuickInvoiceParty().catch(error => setMessage("quickPartyMessage", error.message || "Party सेव नहीं हुई।", true)));
   $('invoiceType').addEventListener('change',()=>{loadInvoiceOptions();document.querySelectorAll('.invoice-line').forEach(row=>{const p=productsCache.find(x=>x.id===row.querySelector('.line-product').value);if(p)row.querySelector('.line-rate').value=$('invoiceType').value==='sale'?Number(p.sale_rate||0):Number(p.purchase_rate||0);});invoiceAmounts();});
   $('addInvoiceLine').addEventListener('click',addInvoiceLine);
   $('invoiceForm').addEventListener('submit',async event=>{
