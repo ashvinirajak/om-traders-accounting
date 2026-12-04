@@ -117,3 +117,14 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 .gst-quick-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .gst-quick-results span{display:grid;gap:4px;font-size:12px}
 @media(max-width:560px){.gst-quick-results{grid-template-columns:1fr 1fr}}
+
+/* Quick-create a customer/supplier ledger from the billing form. */
+.inline-party-row { display:flex; gap:8px; align-items:center; }
+.inline-party-row select { flex:1; min-width:0; }
+.quick-party-panel { margin-top:12px; padding:14px; border:1px solid var(--border, #34364a); border-radius:12px; background:var(--panel, #171927); }
+.quick-party-panel[hidden] { display:none; }
+.quick-party-panel .form-row { margin:10px 0; }
+.quick-party-panel .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.quick-party-panel .panel-heading h3 { margin:0; }
+.quick-party-panel textarea { width:100%; }
+@media (max-width:560px) { .inline-party-row { align-items:stretch; flex-direction:column; } .inline-party-row button { width:100%; } }
