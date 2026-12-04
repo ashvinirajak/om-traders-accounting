@@ -238,7 +238,7 @@
   }
   async function loadDraftInvoices() {
     const { data, error } = await client.from("invoices")
-      .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name)")
+      .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name,phone)")
       .eq("owner_id", businessOwnerId)
       .in("status", ["draft","posted"])
       .order("created_at", { ascending: false }).limit(50);
@@ -247,7 +247,7 @@
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
       <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
-      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `<button class="table-action" data-print-invoice="${row.id}">Print</button>`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
   }
   async function postInvoice(id, button) {
     const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
@@ -341,6 +341,75 @@
     win.document.write(html); win.document.close();
   }
 
+  function openWhatsAppComposer(phone, message, popup) {
+    const digits = String(phone || "").replace(/\D/g, "");
+    const number = digits.length === 10 ? "91" + digits : (digits.length === 12 && digits.startsWith("91") ? digits : "");
+    const url = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
+    if (popup && !popup.closed) popup.location.href = url;
+    else if (confirm("WhatsApp खोलने के लिए OK दबाएँ। संदेश भेजने से पहले आप उसे जाँच सकते हैं।")) window.location.href = url;
+  }
+
+  async function shareInvoiceWhatsApp(id) {
+    const popup = window.open("about:blank", "_blank");
+    const { data: inv, error } = await client.from("invoices")
+      .select("invoice_no,invoice_type,invoice_date,total_amount,parties(name,phone)")
+      .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+    if (error || !inv || inv.invoice_type !== "sale") {
+      if (popup && !popup.closed) popup.close();
+      alert("Sales Invoice WhatsApp शेयर नहीं हो पाया: " + (error?.message || "यह Sales Invoice उपलब्ध नहीं है।"));
+      return;
+    }
+    const { data: biz } = await client.from("businesses").select("business_name,phone").eq("owner_id", businessOwnerId).maybeSingle();
+    const party = inv.parties || {};
+    const businessName = biz?.business_name || "LekhaNova Business";
+    const message = [
+      "नमस्ते " + (party.name || "जी") + ",",
+      businessName + " की ओर से आपका Sales Invoice विवरण:",
+      "Invoice No.: " + inv.invoice_no,
+      "Date: " + inv.invoice_date,
+      "Total Amount: " + money(inv.total_amount),
+      "कृपया भुगतान/बिल की पुष्टि करें। धन्यवाद।"
+    ].join("\n");
+    openWhatsAppComposer(party.phone, message, popup);
+  }
+
+  async function sharePaymentReminder(partyId) {
+    const popup = window.open("about:blank", "_blank");
+    const [partyResult, invoiceResult, transactionResult, businessResult] = await Promise.all([
+      client.from("parties").select("id,name,phone,party_type").eq("id", partyId).eq("owner_id", businessOwnerId).single(),
+      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("party_id", partyId).eq("status", "posted"),
+      client.from("transactions").select("transaction_type,amount").eq("owner_id", businessOwnerId).eq("party_id", partyId),
+      client.from("businesses").select("business_name").eq("owner_id", businessOwnerId).maybeSingle()
+    ]);
+    const party = partyResult.data;
+    if (partyResult.error || invoiceResult.error || transactionResult.error || !party) {
+      if (popup && !popup.closed) popup.close();
+      alert("Payment Reminder तैयार नहीं हुआ। " + (partyResult.error?.message || invoiceResult.error?.message || transactionResult.error?.message || "Party नहीं मिली।"));
+      return;
+    }
+    if (!["customer","both"].includes(party.party_type)) {
+      if (popup && !popup.closed) popup.close();
+      alert("Reminder केवल Customer के बकाया के लिए उपलब्ध है।");
+      return;
+    }
+    const sales = (invoiceResult.data || []).filter(x => x.invoice_type === "sale").reduce((sum,x) => sum + Number(x.total_amount || 0), 0);
+    const receipts = (transactionResult.data || []).filter(x => x.transaction_type === "receipt").reduce((sum,x) => sum + Number(x.amount || 0), 0);
+    const due = Math.max(0, Math.round((sales - receipts + Number.EPSILON) * 100) / 100);
+    if (!due) {
+      if (popup && !popup.closed) popup.close();
+      alert("इस Customer का कोई बकाया नहीं है।");
+      return;
+    }
+    const businessName = businessResult.data?.business_name || "LekhaNova Business";
+    const message = [
+      "नमस्ते " + (party.name || "जी") + ",",
+      businessName + " की ओर से विनम्र Payment Reminder.",
+      "आपके खाते में बकाया राशि: " + money(due),
+      "कृपया सुविधा अनुसार भुगतान करें। यदि भुगतान कर चुके हैं तो इस संदेश को अनदेखा करें। धन्यवाद।"
+    ].join("\n");
+    openWhatsAppComposer(party.phone, message, popup);
+  }
+
   async function loadTransactions() {
     const [tx, inv] = await Promise.all([
       client.from("transactions").select("id,party_id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
@@ -349,10 +418,10 @@
     ]);
     if(tx.error) throw tx.error; if(inv.error) throw inv.error;
     const map=new Map();
-    for(const p of partiesCache) map.set(p.id,{name:p.name,sales:0,purchases:0,receipts:0,payments:0});
-    for(const i of inv.data||[]){const b=map.get(i.party_id)||{name:"",sales:0,purchases:0,receipts:0,payments:0};b[i.invoice_type==="sale"?"sales":"purchases"]+=Number(i.total_amount||0);map.set(i.party_id,b);}
-    for(const t of tx.data||[]){const b=map.get(t.party_id)||{name:t.parties?.name||"",sales:0,purchases:0,receipts:0,payments:0};b[t.transaction_type==="receipt"?"receipts":"payments"]+=Number(t.amount||0);map.set(t.party_id,b);}
-    $("outstandingRows").innerHTML=[...map.values()].map(b=>{const due=b.sales-b.receipts,pay=b.purchases-b.payments;return `<tr><td><strong>${escapeHtml(b.name)}</strong></td><td>${money(due)}</td><td>${money(pay)}</td><td><strong>${money(due-pay)}</strong></td></tr>`;}).join("")||'<tr><td colspan="4">कोई रिकॉर्ड नहीं।</td></tr>';
+    for(const p of partiesCache) map.set(p.id,{id:p.id,name:p.name,partyType:p.party_type,sales:0,purchases:0,receipts:0,payments:0});
+    for(const i of inv.data||[]){const b=map.get(i.party_id)||{id:i.party_id,name:"",partyType:"",sales:0,purchases:0,receipts:0,payments:0};b[i.invoice_type==="sale"?"sales":"purchases"]+=Number(i.total_amount||0);map.set(i.party_id,b);}
+    for(const t of tx.data||[]){const b=map.get(t.party_id)||{id:t.party_id,name:t.parties?.name||"",partyType:"",sales:0,purchases:0,receipts:0,payments:0};b[t.transaction_type==="receipt"?"receipts":"payments"]+=Number(t.amount||0);map.set(t.party_id,b);}
+    $("outstandingRows").innerHTML=[...map.values()].map(b=>{const due=b.sales-b.receipts,pay=b.purchases-b.payments;const reminder=due>0&&["customer","both"].includes(b.partyType)?`<button class="table-action" data-remind-party="${b.id}">WhatsApp Reminder</button>`:"—";return `<tr><td><strong>${escapeHtml(b.name)}</strong></td><td>${money(due)}</td><td>${money(pay)}</td><td><strong>${money(due-pay)}</strong></td><td>${reminder}</td></tr>`;}).join("")||'<tr><td colspan="5">कोई रिकॉर्ड नहीं।</td></tr>';
     $("transactionRows").innerHTML=(tx.data||[]).map(t=>`<tr><td>${escapeHtml(t.transaction_date)}</td><td>${t.transaction_type==="receipt"?"Receipt":"Payment"}</td><td>${escapeHtml(t.parties?.name||"—")}</td><td>${money(t.amount)}</td><td>${escapeHtml(t.payment_mode||"—")}</td><td>${escapeHtml(t.reference_no||"—")}</td></tr>`).join("")||'<tr><td colspan="6">अभी कोई Payment / Receipt नहीं है।</td></tr>';
   }
 
@@ -1183,8 +1252,14 @@
   $("invoiceRows").addEventListener("click", async event => {
     const postButton = event.target.closest("[data-post-invoice]");
     const printButton = event.target.closest("[data-print-invoice]");
+    const shareButton = event.target.closest("[data-share-invoice]");
     if (postButton) await postInvoice(postButton.dataset.postInvoice, postButton);
     if (printButton) await printInvoice(printButton.dataset.printInvoice);
+    if (shareButton) await shareInvoiceWhatsApp(shareButton.dataset.shareInvoice);
+  });
+  $("outstandingRows").addEventListener("click", async event => {
+    const reminderButton = event.target.closest("[data-remind-party]");
+    if (reminderButton) await sharePaymentReminder(reminderButton.dataset.remindParty);
   });
 
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
