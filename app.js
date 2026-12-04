@@ -149,6 +149,7 @@
     for (const result of [business, sales, purchases, customers, products]) if (result.error) throw result.error;
     const profile = business.data;
     $("businessTitle").textContent = profile?.business_name || "OM TRADERS";
+    $("gatewayCompanyLabel").textContent = profile?.business_name || "OM TRADERS";
     $("businessName").value = profile?.business_name || "OM TRADERS";
     $("businessPhone").value = profile?.phone || "";
     $("businessGstin").value = profile?.gstin || "";
@@ -916,10 +917,16 @@
   function renderAccountingLedgers() {
     const body = $("accountLedgerRows");
     if (!body) return;
-    body.innerHTML = accountingAccountsCache.length ? accountingAccountsCache.map(a =>
+    const query = ($("accountLedgerSearch")?.value || "").trim().toLocaleLowerCase();
+    const filtered = accountingAccountsCache.filter(a =>
+      [a.account_code, a.account_name, a.account_type].some(value =>
+        String(value || "").toLocaleLowerCase().includes(query)
+      )
+    );
+    body.innerHTML = filtered.length ? filtered.map(a =>
       '<tr><td>' + escapeHtml(a.account_code) + '</td><td><strong>' + escapeHtml(a.account_name) +
       '</strong></td><td>' + escapeHtml(a.account_type) + '</td></tr>'
-    ).join("") : '<tr><td colspan="3">कोई Ledger नहीं मिला।</td></tr>';
+    ).join("") : '<tr><td colspan="3">इस खोज से कोई Ledger नहीं मिला।</td></tr>';
   }
 
   async function saveAccountingLedger(event) {
@@ -1286,6 +1293,7 @@
     if (error) setMessage("loginMessage", error.message, true);
   });
   $("logoutButton").addEventListener("click", async () => { if (client) await client.auth.signOut(); });
+  $("gatewayQuitButton")?.addEventListener("click", () => $("logoutButton").click());
 
   $("inviteEmployeeForm").addEventListener("submit", inviteEmployee);
   $("refreshEmployees").addEventListener("click", () => loadEmployees().catch(error =>
@@ -1407,6 +1415,7 @@
   $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
   $("accountLedgerForm").addEventListener("submit", saveAccountingLedger);
+  $("accountLedgerSearch")?.addEventListener("input", renderAccountingLedgers);
   $("accountingVoucherForm").addEventListener("submit", saveAccountingVoucher);
   document.querySelectorAll("[data-accounting-voucher-preset]").forEach(button => {
     button.addEventListener("click", () => applyAccountingVoucherPreset(button.dataset.accountingVoucherPreset));
