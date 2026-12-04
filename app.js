@@ -1365,7 +1365,7 @@
       const target=event.target;
       if(target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))return;
       const key=event.key;
-      if(/^\d$/.test(key)||[".","+","-","*","/","="].includes(key)){calcKey(key);if(key!=="-")event.preventDefault();}
+      if(/^\d$/.test(key)||[".","+","-","*","/","="].includes(key)){calcKey(key);event.preventDefault();}
       else if(key==="Enter"){calcKey("=");event.preventDefault();}
       else if(key==="Backspace"){calcKey("back");event.preventDefault();}
       else if(key==="Escape"){calcKey("clear");}
