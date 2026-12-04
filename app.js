@@ -1131,6 +1131,48 @@
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
+  $("toggleQuickParty").addEventListener("click", () => {
+    const panel = $("quickPartyPanel");
+    panel.hidden = !panel.hidden;
+    $("quickPartyTitle").textContent = $("invoiceType").value === "sale" ? "नया Customer Ledger" : "नया Supplier Ledger";
+    if (!panel.hidden) $("quickPartyName").focus();
+  });
+  $("closeQuickParty").addEventListener("click", () => { $("quickPartyPanel").hidden = true; });
+  $("saveQuickParty").addEventListener("click", async () => {
+    const type = $("invoiceType").value;
+    const permission = type === "sale" ? "sales" : "purchase";
+    if (!hasPermission(permission) || !hasPermission("parties")) {
+      return setMessage("quickPartyMessage", "नई Party बनाने के लिए इस Login में Parties की अनुमति भी आवश्यक है। Owner से Parties permission चालू करवाएँ।", true);
+    }
+    const name = $("quickPartyName").value.trim();
+    const opening = Number($("quickPartyOpening").value || 0);
+    const gstin = $("quickPartyGstin").value.trim().toUpperCase();
+    if (!name || name.length > 120 || opening < 0 || !Number.isFinite(opening) || (gstin && !/^[0-9A-Z]{15}$/.test(gstin))) {
+      return setMessage("quickPartyMessage", "नाम, Opening Balance और GSTIN सही भरें। GSTIN 15 अक्षरों का होना चाहिए।", true);
+    }
+    $("saveQuickParty").disabled = true;
+    setMessage("quickPartyMessage", "Party सेव हो रही है…");
+    const payload = {
+      owner_id: businessOwnerId, name, party_type: type === "sale" ? "customer" : "supplier",
+      phone: $("quickPartyPhone").value.trim() || null, gstin: gstin || null,
+      address: $("quickPartyAddress").value.trim() || null, opening_balance: opening
+    };
+    const { data, error } = await client.from("parties").insert(payload).select("id").single();
+    $("saveQuickParty").disabled = false;
+    if (error) return setMessage("quickPartyMessage", "Party सेव नहीं हुई: " + error.message, true);
+    try {
+      await loadParties();
+      await loadInvoiceOptions();
+      $("invoiceParty").value = data.id;
+      $("quickPartyPanel").hidden = true;
+      ["quickPartyName","quickPartyPhone","quickPartyGstin","quickPartyAddress"].forEach(id => $(id).value = "");
+      $("quickPartyOpening").value = "0";
+      setMessage("invoiceMessage", "नई Party Ledger में सेव हो गई और इस Bill में चुन ली गई है।");
+    } catch (refreshError) {
+      setMessage("quickPartyMessage", "Party सेव हुई, लेकिन सूची Refresh नहीं हुई: " + refreshError.message, true);
+    }
+  });
+
   $('invoiceType').addEventListener('change',()=>{loadInvoiceOptions();document.querySelectorAll('.invoice-line').forEach(row=>{const p=productsCache.find(x=>x.id===row.querySelector('.line-product').value);if(p)row.querySelector('.line-rate').value=$('invoiceType').value==='sale'?Number(p.sale_rate||0):Number(p.purchase_rate||0);});invoiceAmounts();});
   $('addInvoiceLine').addEventListener('click',addInvoiceLine);
   $('invoiceForm').addEventListener('submit',async event=>{
