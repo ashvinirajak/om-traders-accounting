@@ -68,20 +68,27 @@
         .select("owner_id,business_id,role,permissions,is_active")
         .eq("user_id", currentUser.id).eq("is_active", true);
       if (error) throw error;
-      if (!memberships?.length) throw new Error("इस Login के लिए कोई Active Business नहीं मिला।");
-      const businessIds = memberships.map(row => row.business_id).filter(Boolean);
-      if (!businessIds.length) throw new Error("Employee की Company Mapping अधूरी है। Owner से संपर्क करें।");
-      const { data: businesses, error: businessError } = await client.from("businesses")
-        .select("id,owner_id,business_name,created_at").in("id", businessIds)
-        .order("created_at", { ascending: true });
-      if (businessError) throw businessError;
-      accessibleBusinesses = businesses || [];
-      if (!accessibleBusinesses.length) throw new Error("आपकी Assigned Company उपलब्ध नहीं है।");
+      if (!memberships?.length) {
+        businessOwnerId = currentUser.id;
+        currentRole = "admin";
+        currentPermissions = {};
+        accessibleBusinesses = [];
+      }
+      const businessIds = (memberships || []).map(row => row.business_id).filter(Boolean);
+      if (memberships?.length && !businessIds.length) throw new Error("Employee की Company Mapping अधूरी है। Owner से संपर्क करें।");
+      if (businessIds.length) {
+        const { data: businesses, error: businessError } = await client.from("businesses")
+          .select("id,owner_id,business_name,created_at").in("id", businessIds)
+          .order("created_at", { ascending: true });
+        if (businessError) throw businessError;
+        accessibleBusinesses = businesses || [];
+      }
+      if (memberships?.length && !accessibleBusinesses.length) throw new Error("आपकी Assigned Company उपलब्ध नहीं है।");
     }
 
     currentBusinessId = accessibleBusinesses.some(row => row.id === storedBusinessId)
-      ? storedBusinessId : accessibleBusinesses[0].id;
-    localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
+      ? storedBusinessId : (accessibleBusinesses[0]?.id || null);
+    if (currentBusinessId) localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
 
     if (currentUser.id !== businessOwnerId) {
       const { data: membership, error: membershipError } = await client.from("business_members")
@@ -173,7 +180,7 @@
     const canReadParties = hasPermission("parties") || hasPermission("sales") || hasPermission("purchase");
     const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const [business, sales, purchases, customers, products] = await Promise.all([
-      client.from("businesses").select("business_name,address,phone,gstin").eq("id", currentBusinessId).single(),
+      currentBusinessId ? client.from("businesses").select("business_name,address,phone,gstin").eq("id", currentBusinessId).maybeSingle() : Promise.resolve({data:null,error:null}),
       hasPermission("sales") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted") : Promise.resolve({data:[],error:null}),
       hasPermission("purchase") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted") : Promise.resolve({data:[],error:null}),
       canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
@@ -1372,9 +1379,25 @@
     const payload = { business_name: $("businessName").value.trim(),
       phone: $("businessPhone").value.trim() || null, gstin: $("businessGstin").value.trim().toUpperCase() || null,
       address: $("businessAddress").value.trim() || null };
-    const { error } = await client.from("businesses").update(payload)
-      .eq("id", currentBusinessId).eq("owner_id", businessOwnerId);
-    if (error) return setMessage("businessMessage", error.message, true);
+    if (!currentBusinessId) {
+      const { data: newId, error } = await client.rpc("create_om_business", {
+        p_business_name: payload.business_name, p_phone: payload.phone,
+        p_gstin: payload.gstin, p_address: payload.address
+      });
+      if (error) return setMessage("businessMessage", error.message, true);
+      currentBusinessId = newId;
+      localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
+    } else {
+      const { error } = await client.from("businesses").update(payload)
+        .eq("id", currentBusinessId).eq("owner_id", businessOwnerId);
+      if (error) return setMessage("businessMessage", error.message, true);
+    }
+    const { data: refreshed, error: refreshError } = await client.from("businesses")
+      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId)
+      .order("created_at", { ascending: true });
+    if (refreshError) return setMessage("businessMessage", refreshError.message, true);
+    accessibleBusinesses = refreshed || [];
+    renderAccessibleCompanies();
     setMessage("businessMessage", "Business profile saved.");
     await loadDashboard();
   });
