@@ -46,27 +46,34 @@
       <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
 
       <section class="gateway-panel" id="gateway">
-        <div class="gateway-heading"><div><span>LEKHANOVA WORKSPACE</span><h2>LekhaNova</h2><small>Accounting • Inventory • GST • Reports</small></div><div class="gateway-date"><b>BUSINESS WORKSPACE</b><small>Choose a transaction or report</small></div></div>
+        <div class="gateway-heading"><div><span>LEKHANOVA • TALLY-STYLE GATEWAY</span><h2>Business Workspace</h2><small>Masters • Vouchers • Inventory • Accounts • Reports</small></div><div class="gateway-date"><b>MAIN MENU</b><small>अपना काम चुनें</small></div></div>
         <div class="gateway-columns">
-          <div class="gateway-group"><h3>TRANSACTIONS</h3>
-            <a href="#billing"><kbd>F8</kbd><span><b>Sales</b><small>Sales Invoice बनाएं</small></span><i>›</i></a>
-            <a href="#billing"><kbd>F9</kbd><span><b>Purchase</b><small>Purchase Bill दर्ज करें</small></span><i>›</i></a>
-            <a href="#accounts"><kbd>F5</kbd><span><b>Payment</b><small>Supplier को भुगतान</small></span><i>›</i></a>
+          <div class="gateway-group"><h3>VOUCHERS / DAILY ENTRY</h3>
+            <a href="#billing"><kbd>F8</kbd><span><b>Sales Voucher</b><small>Sales Invoice बनाएं और देखें</small></span><i>›</i></a>
+            <a href="#billing"><kbd>F9</kbd><span><b>Purchase Voucher</b><small>Purchase Bill दर्ज करें</small></span><i>›</i></a>
+            <a href="#accounts"><kbd>F5</kbd><span><b>Payment</b><small>Supplier / Expense भुगतान</small></span><i>›</i></a>
             <a href="#accounts"><kbd>F6</kbd><span><b>Receipt</b><small>Customer से राशि प्राप्त</small></span><i>›</i></a>
             <a href="#voucherBook"><kbd>F7</kbd><span><b>Journal / Contra</b><small>Double-entry accounting voucher</small></span><i>›</i></a>
+            <a href="#voucherBook"><kbd>V</kbd><span><b>Voucher Register</b><small>सभी दर्ज vouchers देखें</small></span><i>›</i></a>
           </div>
-          <div class="gateway-group"><h3>MASTERS & INVENTORY</h3>
-            <a href="#masters"><kbd>F4</kbd><span><b>Party / Ledger</b><small>Customer और Supplier</small></span><i>›</i></a>
-            <a href="#masters"><kbd>F10</kbd><span><b>Stock Items</b><small>Product और Stock Register</small></span><i>›</i></a>
-            <a href="#ledger"><kbd>Alt+L</kbd><span><b>Ledger</b><small>Party-wise हिसाब</small></span><i>›</i></a>
+          <div class="gateway-group"><h3>MASTERS / INVENTORY</h3>
+            <a href="#masters"><kbd>M1</kbd><span><b>Party Masters</b><small>Customer, Supplier और Both बनाएं / देखें</small></span><i>›</i></a>
+            <a href="#voucherBook"><kbd>M2</kbd><span><b>Chart of Accounts</b><small>Ledger बनाएं और Account list देखें</small></span><i>›</i></a>
+            <a href="#masters"><kbd>M3</kbd><span><b>Stock Items</b><small>Product, SKU, Unit और GST सेट करें</small></span><i>›</i></a>
+            <a href="#dashboardPage"><kbd>S1</kbd><span><b>Stock Summary</b><small>Available, Low और Out of Stock</small></span><i>›</i></a>
+            <a href="#ledger"><kbd>L</kbd><span><b>Party Ledgers</b><small>सभी Party का Debit / Credit हिसाब</small></span><i>›</i></a>
           </div>
-          <div class="gateway-group"><h3>REPORTS</h3>
+          <div class="gateway-group"><h3>REPORTS / UTILITIES</h3>
             <a href="#daybook"><kbd>D</kbd><span><b>Day Book</b><small>दिनभर के लेन-देन</small></span><i>›</i></a>
-            <a href="#reports"><kbd>B</kbd><span><b>Balance & Financial</b><small>Financial Overview</small></span><i>›</i></a>
-            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a><a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B</small></span><i>›</i></a><a href="#gstTools"><kbd>GST</kbd><span><b>GST Calculator</b><small>GST amount और tax split</small></span><i>›</i></a><a href="#gstTools"><kbd>CALC</kbd><span><b>Calculator</b><small>Quick business calculations</small></span><i>›</i></a><a href="#backups"><kbd>BK</kbd><span><b>Data Backup</b><small>Automatic & Manual Backup</small></span><i>›</i></a>
+            <a href="#reports"><kbd>B</kbd><span><b>Financial Overview</b><small>Sales, Purchase और Outstanding</small></span><i>›</i></a>
+            <a href="#accountingReports"><kbd>R</kbd><span><b>Trial Balance / P&amp;L</b><small>Accounting Reports</small></span><i>›</i></a>
+            <a href="#gstReturns"><kbd>G</kbd><span><b>GST Returns</b><small>GSTR-1 / GSTR-3B तैयारी</small></span><i>›</i></a>
+            <a href="#gstTools"><kbd>GST</kbd><span><b>GST Calculator</b><small>GST amount और tax split</small></span><i>›</i></a>
+            <a href="#gstTools"><kbd>CALC</kbd><span><b>Calculator</b><small>Quick business calculations</small></span><i>›</i></a>
+            <a href="#backups"><kbd>BK</kbd><span><b>Data Backup</b><small>Business data backup</small></span><i>›</i></a>
           </div>
         </div>
-        <div class="gateway-bottom"><span><b>Quick Start</b> — किसी विकल्प पर क्लिक करके काम शुरू करें</span><a href="#dashboardPage">Open Dashboard ›</a></div>
+        <div class="gateway-bottom"><span><b>Quick Start</b> — Masters बनाएं, Voucher दर्ज करें या Reports खोलें</span><a href="#dashboardPage">Open Business Dashboard ›</a></div>
       </section>
       <section id="dashboardPage" class="dashboard-page">
       <section id="dashboard" class="welcome">
