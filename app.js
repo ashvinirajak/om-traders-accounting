@@ -1189,12 +1189,13 @@
     if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal)
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
     setMessage('invoiceMessage','Multi-item Draft सेव हो रहा है…');
-    const header={owner_id:businessOwnerId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
-    const {data:saved,error}=await client.from('invoices').insert(header).select('id').single();
+    const lines=v.lines.map(x=>({product_id:x.productId,quantity:x.qty,rate:x.rate,gst_percent:x.gst}));
+    const {data:saved,error}=await client.rpc('create_om_invoice_draft',{
+      p_owner_id:businessOwnerId,p_invoice_no:invoiceNo,p_invoice_type:$('invoiceType').value,
+      p_party_id:$('invoiceParty').value,p_invoice_date:$('invoiceDate').value,
+      p_discount:v.discount,p_notes:'Multi-item draft entry',p_lines:lines
+    });
     if(error)return setMessage('invoiceMessage',error.message,true);
-    const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
-    const {error:itemError}=await client.from('invoice_items').insert(items);
-    if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
     $('invoiceForm').reset(); const d=new Date(); $('invoiceDate').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); $('invoiceDiscount').value='0'; $('invoiceLines').innerHTML=''; addInvoiceLine(); await loadInvoiceOptions(); await loadDraftInvoices();
     setMessage('invoiceMessage','Multi-item Draft सफलतापूर्वक सेव हुआ। Posting से पहले सभी items जाँचें।');
   });
