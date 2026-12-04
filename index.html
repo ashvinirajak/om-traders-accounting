@@ -48,12 +48,12 @@
       <section class="gateway-panel tally-gateway-screen" id="gateway">
         <div class="tally-bluebar">
           <div class="tally-product"><strong>LekhaNova</strong><span>BUSINESS ACCOUNTING</span></div>
-          <div class="tally-top-actions"><a href="#masters">K: Masters</a><a href="#daybook">Y: Day Book</a><a href="#gstTools">Z: Calculator</a><a class="tally-go" href="#gateway">G: Go To</a><a href="#gstTools">F1: Help</a></div>
+          <div class="tally-top-actions"><a href="#setupNotice">K: Company</a><a href="#daybook">Y: Data</a><a href="#gstTools">Z: Exchange</a><a class="tally-go" href="#gateway">G: Go To</a><a href="#backups">O: Import</a><a href="#backups">E: Export</a><a href="#gstTools">F1: Help</a></div>
         </div>
         <div class="tally-gateway-body">
           <aside class="tally-company-pane">
-            <div class="tally-period"><span>CURRENT PERIOD</span><strong>Financial Year</strong><small>Business accounting period</small></div>
-            <div class="tally-period"><span>BOOKS BEGINNING FROM</span><strong>Business start date</strong></div>
+            <div class="tally-period"><span>CURRENT PERIOD</span><strong>1-Apr-2026 to 31-Mar-2027</strong></div>
+            <div class="tally-period"><span>BOOKS BEGINNING FROM</span><strong>—</strong></div>
             <div class="tally-company-list"><div class="tally-list-head"><span>NAME OF COMPANY</span><span>DATE OF LAST ENTRY</span></div><div class="tally-company-row"><strong id="gatewayCompanyLabel">OM TRADERS</strong><span>—</span></div></div>
           </aside>
           <main class="tally-menu-area">
@@ -61,33 +61,29 @@
               <h2>Gateway of LekhaNova</h2>
               <div class="tally-menu-content">
                 <div class="tally-menu-section"><span>MASTERS</span>
-                  <a href="#masters">Create / Alter Party</a>
-                  <a href="#voucherBook">Chart of Accounts / Ledgers</a>
-                  <a href="#masters">Stock Items</a>
-                 
+                  <a class="tally-selected" href="#masters">Create</a>
+                  <a href="#masters">Alter</a>
+                  <a href="#voucherBook">Chart of Accounts</a>
                 </div>
                 <div class="tally-menu-section"><span>TRANSACTIONS</span>
-                  <a href="#billing">Sales Voucher</a>
-                  <a href="#billing">Purchase Voucher</a>
-                  <a href="#accounts">Payment</a>
-                  <a href="#accounts">Receipt</a>
-                  <a href="#voucherBook">Journal / Contra</a>
-                  <a href="#voucherBook">Voucher Register</a>
+                  <a href="#billing">Vouchers</a>
+                  <a href="#daybook">Day Book</a>
+                </div>
+                <div class="tally-menu-section"><span>UTILITIES</span>
+                  <a href="#accounts">Banking</a>
                 </div>
                 <div class="tally-menu-section"><span>REPORTS</span>
-                  <a href="#ledger">Ledger Accounts</a>
-                  <a href="#daybook">Day Book</a>
-                  <a href="#dashboardPage">Stock Summary</a>
                   <a href="#reports">Balance Sheet</a>
-                  <a href="#accountingReports">Profit & Loss A/c</a>
-                  <a href="#accountingReports">Trial Balance</a>
-                  <a href="#gstReturns">GST Returns</a>
+                  <a href="#accountingReports">Profit &amp; Loss A/c</a>
+                  <a href="#dashboardPage">Stock Summary</a>
+                  <a href="#accountingReports">Ratio Analysis</a>
+                  <a class="tally-more-reports" href="#accountingReports">Display More Reports</a>
                 </div>
-                <div class="tally-menu-section tally-quit"><button id="gatewayQuitButton" type="button">Quit / Logout</button></div>
+                <div class="tally-menu-section tally-quit"><button id="gatewayQuitButton" type="button">Quit</button></div>
               </div>
             </div>
           </main>
-          <aside class="tally-function-pane"><a href="#daybook"><kbd>F2</kbd><span>Date</span></a><a href="#gateway"><kbd>F3</kbd><span>Company</span></a><a href="#masters"><kbd>F4</kbd><span>Party</span></a><a href="#billing"><kbd>F8</kbd><span>Sales</span></a><a href="#billing"><kbd>F9</kbd><span>Purchase</span></a></aside>
+          <aside class="tally-function-pane"><a href="#daybook"><kbd>F2</kbd><span>Date</span></a><a href="#setupNotice"><kbd>F3</kbd><span>Company</span></a></aside>
         </div>
       </section>
       <section id="dashboardPage" class="dashboard-page">
