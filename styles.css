@@ -158,3 +158,34 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 @media(max-width:600px){.tally-gateway-screen{min-height:calc(100dvh - 70px)}.tally-bluebar{padding:9px}.tally-product strong{font-size:19px}.tally-top-actions{gap:8px 13px}.tally-gateway-body{grid-template-columns:1fr;min-height:0}.tally-company-pane{order:2;border-right:0;border-top:1px solid #d5e2ed;padding:13px}.tally-period{margin-bottom:12px}.tally-company-list{margin-top:10px}.tally-menu-area{order:1;padding:18px 10px}.tally-menu-card{max-width:360px}.tally-function-pane{order:3;flex-direction:row;flex-wrap:wrap;border-left:0;border-top:1px solid #d5e2ed;padding:7px}.tally-function-pane>a{flex:1 1 28%;justify-content:center}.tally-menu-content{gap:12px;padding:15px 0}.tally-menu-section>a{padding:4px 10px}}
 
 .tally-menu-section.tally-quit>button{padding:8px 12px;border:0;background:transparent;color:#1e4f79;font:inherit;font-size:13px;font-weight:750;cursor:pointer}.tally-menu-section.tally-quit>button:hover,.tally-menu-section.tally-quit>button:focus{background:#ffc928;color:#173e5e;outline:none}
+
+
+/* Gateway home layout aligned to the user's TallyPrime reference */
+.tally-gateway-screen{border:0;border-radius:0;min-height:calc(100dvh - 82px);background:#fff}
+.tally-bluebar{min-height:70px;padding:7px 10px;display:grid;grid-template-columns:150px 1fr;background:#2868b4;border-bottom:2px solid #174f91}
+.tally-product strong{font-size:21px;letter-spacing:.1px}
+.tally-product span{font-size:9px}
+.tally-top-actions{justify-content:space-around;gap:7px 16px}
+.tally-top-actions a{font-size:12px;font-weight:650}
+.tally-top-actions .tally-go{min-width:70px;text-align:center;background:#eaf3fc;border:1px solid #c5d9ed;color:#164f8d}
+.tally-gateway-body{grid-template-columns:minmax(260px,1fr) minmax(430px,1fr) 160px;min-height:calc(100dvh - 152px)}
+.tally-company-pane{padding:42px 22px 20px;border-right:2px solid #e1e7ed}
+.tally-period{margin-bottom:36px}
+.tally-period span,.tally-list-head{color:#6b91b7}
+.tally-company-list{margin-top:30px}
+.tally-menu-area{align-items:center;padding:22px 28px}
+.tally-menu-card{width:min(100%,380px);background:#e1f1fb;border:2px solid #a9cde8;box-shadow:none}
+.tally-menu-card>h2{background:#2868b4;font-size:15px;padding:8px}
+.tally-menu-content{padding:23px 0 20px;gap:13px}
+.tally-menu-section{gap:1px}
+.tally-menu-section>span{font-size:10px;color:#7c9fbd;margin:0 0 3px}
+.tally-menu-section>a{width:100%;max-width:100%;padding:2px 10px;text-align:center;font-size:13px;color:#254e70;font-weight:600}
+.tally-menu-section>a.tally-selected{background:#ffc928;color:#1b3d5d}
+.tally-menu-section>a.tally-more-reports{margin-top:8px}
+.tally-menu-section.tally-quit{margin-top:8px}
+.tally-menu-section.tally-quit>button{padding:7px 15px}
+.tally-function-pane{padding:7px 5px;background:#e9f4fc;border-left:1px solid #c8ddeb}
+.tally-function-pane>a{background:#f7fbfe;border:1px solid #d4e4f0;padding:6px 4px}
+.tally-function-pane kbd{background:#fff;border-color:#bfd2e1}
+@media(max-width:900px){.tally-gateway-body{grid-template-columns:minmax(200px,.9fr) minmax(330px,1.1fr) 115px}.tally-bluebar{grid-template-columns:120px 1fr}.tally-company-pane{padding:28px 12px}}
+@media(max-width:650px){.tally-bluebar{display:flex;flex-direction:column;align-items:stretch}.tally-gateway-body{grid-template-columns:1fr}.tally-company-pane{order:1;border:0;border-bottom:1px solid #d5e2ed;padding:14px}.tally-period{margin-bottom:12px}.tally-company-list{margin-top:12px}.tally-menu-area{order:2;padding:16px 10px}.tally-function-pane{order:3;flex-direction:row;justify-content:flex-end;border:0;border-top:1px solid #d5e2ed}.tally-function-pane>a{flex:0 1 130px}}
