@@ -6,6 +6,8 @@
   let client = null;
   let currentUser = null;
   let businessOwnerId = null;
+  let currentBusinessId = null;
+  let accessibleBusinesses = [];
   let currentRole = null;
   let currentPermissions = {};
   let partiesCache = [];
@@ -51,31 +53,62 @@
   // Resolve the signed-in user's business. All accounting rows belong to owner_id,
   // not necessarily to the employee's auth user ID.
   async function loadBusinessContext() {
-    const { data: member, error } = await client.from("business_members")
-      .select("owner_id,role,permissions,is_active")
-      .eq("user_id", currentUser.id)
-      .maybeSingle();
-    if (error) throw error;
-    // The owner can work directly under auth.uid(); linked employees need a
-    // business_members row. Preserve the original Admin login in both cases.
-    if (member && member.is_active === false) {
-      await client.auth.signOut();
-      throw new Error("आपका Employee Login बंद किया गया है। Business Owner से संपर्क करें।");
-    }
-    if (!member || (member.owner_id === currentUser.id && member.role === "admin")) {
-      // Some existing projects keep an explicit owner/admin membership row.
-      // Treat that row the same as a direct owner login.
+    const storedBusinessId = localStorage.getItem("lekhanova_active_business_" + currentUser.id);
+    const owned = await client.from("businesses").select("id,owner_id,business_name,created_at")
+      .eq("owner_id", currentUser.id).order("created_at", { ascending: true });
+    if (owned.error) throw owned.error;
+
+    if ((owned.data || []).length) {
       businessOwnerId = currentUser.id;
       currentRole = "admin";
       currentPermissions = {};
+      accessibleBusinesses = owned.data || [];
     } else {
-      if (!member.owner_id || member.owner_id === currentUser.id) throw new Error("Business membership mapping सही नहीं है।");
-      businessOwnerId = member.owner_id;
-      currentRole = member.role || "employee";
-      currentPermissions = member.permissions || {};
+      const { data: memberships, error } = await client.from("business_members")
+        .select("owner_id,business_id,role,permissions,is_active")
+        .eq("user_id", currentUser.id).eq("is_active", true);
+      if (error) throw error;
+      if (!memberships?.length) throw new Error("इस Login के लिए कोई Active Business नहीं मिला।");
+      const businessIds = memberships.map(row => row.business_id).filter(Boolean);
+      if (!businessIds.length) throw new Error("Employee की Company Mapping अधूरी है। Owner से संपर्क करें।");
+      const { data: businesses, error: businessError } = await client.from("businesses")
+        .select("id,owner_id,business_name,created_at").in("id", businessIds)
+        .order("created_at", { ascending: true });
+      if (businessError) throw businessError;
+      accessibleBusinesses = businesses || [];
+      if (!accessibleBusinesses.length) throw new Error("आपकी Assigned Company उपलब्ध नहीं है।");
     }
+
+    currentBusinessId = accessibleBusinesses.some(row => row.id === storedBusinessId)
+      ? storedBusinessId : accessibleBusinesses[0].id;
+    localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
+
+    if (currentUser.id !== businessOwnerId) {
+      const { data: membership, error: membershipError } = await client.from("business_members")
+        .select("owner_id,role,permissions,is_active").eq("user_id", currentUser.id)
+        .eq("business_id", currentBusinessId).eq("is_active", true).single();
+      if (membershipError) throw membershipError;
+      businessOwnerId = membership.owner_id;
+      currentRole = membership.role || "employee";
+      currentPermissions = membership.permissions || {};
+    }
+
     $("roleTag").textContent = currentRole === "admin" ? "Admin" : "Employee";
+    renderAccessibleCompanies();
     applyRolePermissions();
+  }
+
+  function renderAccessibleCompanies() {
+    const host = $("gatewayCompanyRows");
+    if (!host) return;
+    host.innerHTML = accessibleBusinesses.map(company => {
+      const active = company.id === currentBusinessId;
+      return '<div class="gateway-company-item' + (active ? ' active' : '') + '">' +
+        '<strong>' + escapeHtml(company.business_name || "Unnamed Company") + '</strong>' +
+        '<span>' + (active ? 'CURRENT COMPANY' : 'AVAILABLE AFTER DATA ISOLATION') + '</span></div>';
+    }).join("");
+    $("companyCountLabel").textContent = accessibleBusinesses.length + " Company" + (accessibleBusinesses.length === 1 ? "" : "ies");
+    $("createCompanyButton").hidden = !(currentRole === "admin" && currentUser?.id === businessOwnerId);
   }
 
   // UI visibility is convenience only; Supabase RLS remains the security boundary.
@@ -140,7 +173,7 @@
     const canReadParties = hasPermission("parties") || hasPermission("sales") || hasPermission("purchase");
     const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const [business, sales, purchases, customers, products] = await Promise.all([
-      client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", businessOwnerId).maybeSingle(),
+      client.from("businesses").select("business_name,address,phone,gstin").eq("id", currentBusinessId).single(),
       hasPermission("sales") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted") : Promise.resolve({data:[],error:null}),
       hasPermission("purchase") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted") : Promise.resolve({data:[],error:null}),
       canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
@@ -478,7 +511,7 @@
       alert("Sales Invoice WhatsApp शेयर नहीं हो पाया: " + (error?.message || "यह Sales Invoice उपलब्ध नहीं है।"));
       return;
     }
-    const { data: biz } = await client.from("businesses").select("business_name,phone").eq("owner_id", businessOwnerId).maybeSingle();
+    const { data: biz } = await client.from("businesses").select("business_name,phone").eq("id", currentBusinessId).single();
     const party = inv.parties || {};
     const businessName = biz?.business_name || "LekhaNova Business";
     const message = [
@@ -498,7 +531,7 @@
       client.from("parties").select("id,name,phone,party_type").eq("id", partyId).eq("owner_id", businessOwnerId).single(),
       client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("party_id", partyId).eq("status", "posted"),
       client.from("transactions").select("transaction_type,amount").eq("owner_id", businessOwnerId).eq("party_id", partyId),
-      client.from("businesses").select("business_name").eq("owner_id", businessOwnerId).maybeSingle()
+      client.from("businesses").select("business_name").eq("id", currentBusinessId).single()
     ]);
     const party = partyResult.data;
     if (partyResult.error || invoiceResult.error || transactionResult.error || !party) {
@@ -688,7 +721,7 @@
     const from=$("gstReturnFrom").value,to=$("gstReturnTo").value;
     if(!from||!to||from>to) return setMessage("gstReturnMessage","सही From और To तारीख चुनें।",true);
     setMessage("gstReturnMessage","Posted invoices लोड हो रहे हैं…");
-    const results=await Promise.all([client.from("businesses").select("gstin").eq("owner_id",businessOwnerId).maybeSingle(),client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")]);
+    const results=await Promise.all([client.from("businesses").select("gstin").eq("id",currentBusinessId).single(),client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")]);
     if(results[0].error) throw results[0].error; if(results[1].error) throw results[1].error;
     const sellerGstin=results[0].data?.gstin||"", rows=(results[1].data||[]).map(inv=>({date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:inv.parties?.gstin||"",taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),type:gstSupplyType(inv.parties?.gstin,sellerGstin),kind:inv.invoice_type}));
     const sales=rows.filter(x=>x.kind==="sale"), purchases=rows.filter(x=>x.kind==="purchase");
@@ -1302,14 +1335,45 @@
     const button = event.target.closest("[data-employee-toggle]");
     if (button) toggleEmployee(button.dataset.employeeToggle, button.dataset.active === "true");
   });
+  $("createCompanyButton")?.addEventListener("click", () => {
+    $("companyCreatePanel").hidden = !$("companyCreatePanel").hidden;
+    if (!$("companyCreatePanel").hidden) $("newCompanyName").focus();
+  });
+
+  $("newCompanyForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) {
+      return setMessage("newCompanyMessage", "नई Company केवल Owner बना सकता है।", true);
+    }
+    const name = $("newCompanyName").value.trim();
+    if (!name) return setMessage("newCompanyMessage", "Company Name लिखें।", true);
+    setMessage("newCompanyMessage", "Company बनाई जा रही है…");
+    const { data: newId, error } = await client.rpc("create_om_business", {
+      p_business_name: name,
+      p_phone: $("newCompanyPhone").value.trim() || null,
+      p_gstin: $("newCompanyGstin").value.trim().toUpperCase() || null,
+      p_address: $("newCompanyAddress").value.trim() || null
+    });
+    if (error) return setMessage("newCompanyMessage", error.message, true);
+    const { data, error: listError } = await client.from("businesses")
+      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId)
+      .order("created_at", { ascending: true });
+    if (listError) return setMessage("newCompanyMessage", "Company बन गई, लेकिन सूची Refresh नहीं हुई: " + listError.message, true);
+    accessibleBusinesses = data || [];
+    renderAccessibleCompanies();
+    $("newCompanyForm").reset();
+    setMessage("newCompanyMessage", "नई Company सफलतापूर्वक बन गई। पुराने OM TRADERS को Active रखा है; Company Switch अलग सुरक्षा जाँच के बाद चालू होगा।");
+  });
+
   $("businessForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (currentRole !== "admin") return setMessage("businessMessage", "केवल Admin Business Profile बदल सकता है।", true);
     setMessage("businessMessage", "Saving…");
-    const payload = { owner_id: businessOwnerId, business_name: $("businessName").value.trim(),
+    const payload = { business_name: $("businessName").value.trim(),
       phone: $("businessPhone").value.trim() || null, gstin: $("businessGstin").value.trim().toUpperCase() || null,
       address: $("businessAddress").value.trim() || null };
-    const { error } = await client.from("businesses").upsert(payload, { onConflict: "owner_id" });
+    const { error } = await client.from("businesses").update(payload)
+      .eq("id", currentBusinessId).eq("owner_id", businessOwnerId);
     if (error) return setMessage("businessMessage", error.message, true);
     setMessage("businessMessage", "Business profile saved.");
     await loadDashboard();
