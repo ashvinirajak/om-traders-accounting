@@ -74,7 +74,7 @@ begin
     raise exception 'You do not have permission to post this invoice';
   end if;
 
-  if v_invoice.status <> 'draft' then
+  if v_invoice.status is distinct from 'draft' then
     raise exception 'Only Draft invoices can be posted';
   end if;
 
