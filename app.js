@@ -403,10 +403,10 @@
     const businessName = businessResult.data?.business_name || "LekhaNova Business";
     const message = [
       "नमस्ते " + (party.name || "जी") + ",",
-      businessName + " की ओर से विनम्र Payment Reminder."",
+      businessName + " की ओर से विनम्र Payment Reminder.",
       "आपके खाते में बकाया राशि: " + money(due),
       "कृपया सुविधा अनुसार भुगतान करें। यदि भुगतान कर चुके हैं तो इस संदेश को अनदेखा करें। धन्यवाद।"
-    ].join("\\n");
+    ].join("\n");
     openWhatsAppComposer(party.phone, message, popup);
   }
 
