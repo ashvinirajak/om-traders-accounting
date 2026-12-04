@@ -11,6 +11,7 @@
   let partiesCache = [];
   let productsCache = [];
   let accountingAccountsCache = [];
+  let editingInvoiceId = null;
 
   // UI checks are convenience only; Supabase RLS/RPC remains the security boundary.
   const hasPermission = (key) => currentRole === "admin" || currentPermissions[key] === true;
@@ -314,6 +315,45 @@
     $("quickPartyAddress").value = "";
     setMessage("invoiceMessage", "नया " + (type === "customer" ? "Customer" : "Supplier") + " सेव होकर Invoice में चुन लिया गया।");
   }
+  async function editDraftInvoice(id) {
+    const { data: invoice, error } = await client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)").eq("id", id).eq("owner_id", businessOwnerId).eq("status", "draft").single();
+    if (error) return setMessage("invoiceMessage", "Draft नहीं खुला: " + error.message, true);
+    if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) return alert("इस Invoice को edit करने की अनुमति नहीं है।");
+    $("invoiceType").value = invoice.invoice_type;
+    $("invoiceType").dispatchEvent(new Event("change"));
+    $("invoiceNumber").value = invoice.invoice_no || "";
+    $("invoiceDate").value = invoice.invoice_date || "";
+    $("invoiceDiscount").value = Number(invoice.discount || 0);
+    await loadInvoiceOptions(invoice.party_id);
+    $("invoiceLines").innerHTML = "";
+    (invoice.invoice_items || []).forEach(item => {
+      addInvoiceLine();
+      const row = $("invoiceLines").lastElementChild;
+      row.querySelector(".line-product").value = item.product_id || "";
+      row.querySelector(".line-qty").value = item.quantity;
+      row.querySelector(".line-rate").value = item.rate;
+      row.querySelector(".line-gst").value = item.gst_percent;
+    });
+    if (!invoice.invoice_items?.length) addInvoiceLine();
+    editingInvoiceId = invoice.id;
+    $("invoiceSubmitButton").textContent = "Update Draft Invoice";
+    $("invoiceEditCancel").hidden = false;
+    invoiceAmounts();
+    setMessage("invoiceMessage", "Draft edit mode में खुल गया है। बदलाव करके Update Draft Invoice दबाएँ।");
+    $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function cancelInvoiceEdit() {
+    editingInvoiceId = null;
+    $("invoiceForm").reset();
+    $("invoiceDate").value = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    $("invoiceDiscount").value = "0";
+    $("invoiceLines").innerHTML = "";
+    addInvoiceLine();
+    $("invoiceSubmitButton").textContent = "Save Draft Invoice";
+    $("invoiceEditCancel").hidden = true;
+    loadInvoiceOptions();
+    invoiceAmounts();
+  }
   async function loadDraftInvoices() {
     const { data, error } = await client.from("invoices")
       .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name,phone)")
@@ -325,7 +365,7 @@
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
       <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
-      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
   }
   async function postInvoice(id, button) {
     const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
@@ -1314,21 +1354,43 @@
   $('addInvoiceLine').addEventListener('click',addInvoiceLine);
   $('invoiceForm').addEventListener('submit',async event=>{
     event.preventDefault(); if(!currentUser)return;
-    if (!hasPermission($("invoiceType").value === "sale" ? "sales" : "purchase")) return setMessage("invoiceMessage", "इस प्रकार का Invoice बनाने की अनुमति नहीं है。", true);
+    if (!hasPermission($("invoiceType").value === "sale" ? "sales" : "purchase")) return setMessage("invoiceMessage", "इस प्रकार का Invoice बनाने की अनुमति नहीं है।", true);
     const v=invoiceAmounts(), invoiceNo=$('invoiceNumber').value.trim();
     if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal)
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
-    setMessage('invoiceMessage','Multi-item Draft सेव हो रहा है…');
+    setMessage('invoiceMessage',editingInvoiceId?'Draft अपडेट हो रहा है…':'Multi-item Draft सेव हो रहा है…');
     const header={owner_id:businessOwnerId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
-    const {data:saved,error}=await client.from('invoices').insert(header).select('id').single();
-    if(error)return setMessage('invoiceMessage',error.message,true);
-    const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
-    const {error:itemError}=await client.from('invoice_items').insert(items);
-    if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
-    $('invoiceForm').reset(); const d=new Date(); $('invoiceDate').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); $('invoiceDiscount').value='0'; $('invoiceLines').innerHTML=''; addInvoiceLine(); await loadInvoiceOptions(); await loadDraftInvoices();
-    setMessage('invoiceMessage','Multi-item Draft सफलतापूर्वक सेव हुआ। Posting से पहले सभी items जाँचें।');
+    if(editingInvoiceId){
+      const id=editingInvoiceId;
+      const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('status','draft').single();
+      if(oldError)return setMessage('invoiceMessage','Draft सुरक्षित नहीं मिला: '+oldError.message,true);
+      const {error:updateError}=await client.from('invoices').update(header).eq('id',id).eq('owner_id',businessOwnerId).eq('status','draft');
+      if(updateError)return setMessage('invoiceMessage',updateError.message,true);
+      const {error:deleteError}=await client.from('invoice_items').delete().eq('invoice_id',id).eq('owner_id',businessOwnerId);
+      if(deleteError){await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','पुराने items नहीं हटे; पुराना Draft सुरक्षित रखा गया। '+deleteError.message,true);}
+      const newItems=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
+      const {error:itemError}=await client.from('invoice_items').insert(newItems);
+      if(itemError){
+        const restore=(old.invoice_items||[]).map(x=>({...x,owner_id:businessOwnerId,invoice_id:id}));
+        const restored=await client.from('invoice_items').insert(restore);
+        await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId);
+        return setMessage('invoiceMessage',restored.error?'Update विफल और पुराने items restore नहीं हुए: '+restored.error.message:'Update विफल; पुराना Draft restore कर दिया गया। '+itemError.message,true);
+      }
+    } else {
+      const {data:saved,error}=await client.from('invoices').insert(header).select('id').single();
+      if(error)return setMessage('invoiceMessage',error.message,true);
+      const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
+      const {error:itemError}=await client.from('invoice_items').insert(items);
+      if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
+    }
+    cancelInvoiceEdit();
+    await loadDraftInvoices();
+    setMessage('invoiceMessage','Draft सफलतापूर्वक सेव/अपडेट हुआ। Posting से पहले जाँचें।');
   });
+  $("invoiceEditCancel").addEventListener("click", cancelInvoiceEdit);
   $("invoiceRows").addEventListener("click", async event => {
+    const editButton = event.target.closest("[data-edit-invoice]");
+    if (editButton) { await editDraftInvoice(editButton.dataset.editInvoice); return; }
     const postButton = event.target.closest("[data-post-invoice]");
     const printButton = event.target.closest("[data-print-invoice]");
     const shareButton = event.target.closest("[data-share-invoice]");
