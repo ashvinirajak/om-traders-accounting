@@ -11,11 +11,11 @@ begin;
 
 do $$
 declare
-  table_name text;
+  v_table_name text;
   table_oid regclass;
   has_owner_id boolean;
 begin
-  foreach table_name in array array[
+  foreach v_table_name in array array[
     'business_members',
     'parties',
     'products',
@@ -30,7 +30,7 @@ begin
     'stock_movements'
   ]
   loop
-    table_oid := to_regclass(format('public.%I', table_name));
+    table_oid := to_regclass(format('public.%I', v_table_name));
     if table_oid is not null then
       execute format('alter table %s add column if not exists business_id uuid', table_oid);
 
@@ -38,7 +38,7 @@ begin
         select 1
         from information_schema.columns
         where table_schema = 'public'
-          and information_schema.columns.table_name = table_name
+          and information_schema.columns.table_name = v_table_name
           and column_name = 'owner_id'
       ) into has_owner_id;
 
@@ -55,14 +55,14 @@ begin
 
       execute format(
         'create index if not exists %I on %s (business_id)',
-        table_name || '_business_id_idx',
+        v_table_name || '_business_id_idx',
         table_oid
       );
 
       if not exists (
         select 1
           from pg_constraint
-         where conname = table_name || '_business_id_fkey'
+         where conname = v_table_name || '_business_id_fkey'
            and conrelid = table_oid
       ) then
         execute format(
@@ -70,7 +70,7 @@ begin
              foreign key (business_id) references public.businesses(id)
              on delete restrict',
           table_oid,
-          table_name || '_business_id_fkey'
+          v_table_name || '_business_id_fkey'
         );
       end if;
     end if;
