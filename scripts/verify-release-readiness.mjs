@@ -32,6 +32,8 @@ const checks = [
   ["Ledger and Day Book reports exist", /async function loadPartyLedger\(/.test(app) && /async function loadDayBook\(/.test(app)],
   ["Financial statements exist", /Trial Balance/.test(html) && /Profit & Loss/.test(html) && /Balance Sheet/.test(html)],
   ["Calculator is implemented without eval", /data-calc-key/.test(html) && /function calcKey\(/.test(app) && !/\beval\s*\(/.test(app)],
+  ["Go To launcher supports Ctrl+K and permission-filtered destinations", /id="goToButton"/.test(html) && /id="goToDialog"/.test(html) && /function openGoTo\(/.test(app) && /function goToAllowed\(/.test(app)],
+  ["Stock Summary shows item counts and exports CSV", /id="stockSummaryItems"/.test(html) && /id="stockSummaryValue"/.test(html) && /function exportStockSummaryCsv\(/.test(app)],
   ["Signed Android release checks signing secrets and exports an AAB", /ANDROID_KEYSTORE_BASE64/.test(read(".github/workflows/android-release.yml")) && /bundleRelease/.test(read(".github/workflows/android-release.yml")) && /LekhaNova-release\.aab/.test(read(".github/workflows/android-release.yml"))],
 ];
 
