@@ -15,6 +15,8 @@ declare
   v_user uuid := auth.uid();
   v_invoice public.invoices%rowtype;
   v_business_owner uuid;
+  v_resolved_business_id uuid;
+  v_business_count integer;
   v_legacy_single_company boolean := false;
   v_item record;
   v_stock numeric(14,3);
@@ -38,12 +40,14 @@ begin
   -- Backward compatibility for the existing single-company UI, which has not
   -- yet started sending business_id. Never guess when an owner has multiple companies.
   if v_invoice.business_id is null then
-    select b.id into v_invoice.business_id
+    select count(*), (array_agg(b.id))[1]
+      into v_business_count, v_resolved_business_id
       from public.businesses b
      where b.owner_id = v_invoice.owner_id;
-    if v_invoice.business_id is null then
-      raise exception 'Invoice company could not be resolved safely';
+    if v_business_count <> 1 then
+      raise exception 'Invoice company could not be resolved safely: expected exactly one company for legacy invoice';
     end if;
+    v_invoice.business_id := v_resolved_business_id;
     v_legacy_single_company := true;
     update public.invoices
        set business_id = v_invoice.business_id
@@ -78,12 +82,14 @@ begin
     raise exception 'Only Draft invoices can be posted';
   end if;
 
-  if v_legacy_single_company and v_invoice.party_id is not null then
-    update public.parties
-       set business_id = v_invoice.business_id
-     where id = v_invoice.party_id
-       and owner_id = v_business_owner
-       and business_id is null;
+  if v_legacy_single_company then
+    if v_invoice.party_id is not null then
+      update public.parties
+         set business_id = v_invoice.business_id
+       where id = v_invoice.party_id
+         and owner_id = v_business_owner
+         and business_id is null;
+    end if;
     update public.invoice_items
        set business_id = v_invoice.business_id
      where invoice_id = v_invoice.id
