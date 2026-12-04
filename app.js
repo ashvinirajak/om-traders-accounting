@@ -197,6 +197,11 @@
     document.querySelectorAll(".line-product").forEach(select => { const current=select.value; select.innerHTML='<option value="">Product चुनें</option>'+productsCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join(""); select.value=current; });
   }
   function renderProducts() {
+    const stockRows = productsCache.map(p => ({...p, stock:Number(p.current_stock ?? p.opening_stock ?? 0)}));
+    $("stockSummaryItems").textContent = stockRows.length;
+    $("stockSummaryZero").textContent = stockRows.filter(p => p.stock <= 0).length;
+    $("stockSummaryValue").textContent = money(stockRows.reduce((sum,p) => sum + p.stock * Number(p.purchase_rate || 0), 0));
+
     const q = $("productSearch").value.trim().toLowerCase();
     const rows = productsCache.filter(p => [p.name,p.sku,p.unit].some(v => String(v || "").toLowerCase().includes(q)));
     $("productRows").innerHTML = rows.length ? rows.map(p => `<tr>
@@ -206,6 +211,19 @@
       <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
   }
+  function exportStockSummaryCsv() {
+    if (!hasPermission("stock")) return;
+    const rows = [["Product","SKU","Unit","Current Stock","Purchase Rate","Sale Rate","Estimated Stock Value","GST %"]];
+    productsCache.forEach(p => {
+      const stock = Number(p.current_stock ?? p.opening_stock ?? 0);
+      const purchaseRate = Number(p.purchase_rate || 0);
+      rows.push([p.name,p.sku || "",p.unit || "",stock,purchaseRate,Number(p.sale_rate || 0),Number((stock*purchaseRate).toFixed(2)),Number(p.gst_percent || 0)]);
+    });
+    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download="LekhaNova-Stock-Summary.csv";link.click();URL.revokeObjectURL(url);
+  }
+
   async function loadInvoiceOptions(selectedId = "") {
     const party = $("invoiceParty");
     const type = $("invoiceType").value;
@@ -1214,6 +1232,7 @@
   $("ledgerParty").addEventListener("change",()=>loadPartyLedger().catch(e=>setMessage("ledgerMessage",e.message,true)));
   $("ledgerExport").addEventListener("click",()=>{if(window.omLedgerExport)window.omLedgerExport();});
   $("ledgerPrint").addEventListener("click",()=>window.print());
+  $("exportStockSummary").addEventListener("click", exportStockSummaryCsv);
   $("partySearch").addEventListener("input", renderParties);
   $("productSearch").addEventListener("input", renderProducts);
   $("partyRows").addEventListener("click", async (event) => {
