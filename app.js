@@ -149,6 +149,7 @@
     for (const result of [business, sales, purchases, customers, products]) if (result.error) throw result.error;
     const profile = business.data;
     $("businessTitle").textContent = profile?.business_name || "OM TRADERS";
+    $("gatewayCompanyLabel").textContent = profile?.business_name || "OM TRADERS";
     $("businessName").value = profile?.business_name || "OM TRADERS";
     $("businessPhone").value = profile?.phone || "";
     $("businessGstin").value = profile?.gstin || "";
@@ -1292,6 +1293,7 @@
     if (error) setMessage("loginMessage", error.message, true);
   });
   $("logoutButton").addEventListener("click", async () => { if (client) await client.auth.signOut(); });
+  $("gatewayQuitButton")?.addEventListener("click", () => $("logoutButton").click());
 
   $("inviteEmployeeForm").addEventListener("submit", inviteEmployee);
   $("refreshEmployees").addEventListener("click", () => loadEmployees().catch(error =>
