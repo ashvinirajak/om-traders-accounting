@@ -1,0 +1,19 @@
+{
+  "name": "lekhanova-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android packaging workspace for LekhaNova accounting",
+  "scripts": {
+    "android:prepare": "node scripts/prepare-www.mjs",
+    "android:add": "npm run android:prepare && cap add android",
+    "android:sync": "npm run android:prepare && cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}
