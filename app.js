@@ -184,8 +184,13 @@
   }
   async function loadProducts() {
     let result = await client.from("products")
-      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
+      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent,reorder_level")
       .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+    if (result.error && /current_stock|reorder_level/.test(String(result.error.message || ""))) {
+      result = await client.from("products")
+        .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
+        .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+    }
     if (result.error && String(result.error.message || "").includes("current_stock")) {
       result = await client.from("products")
         .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,gst_percent")
@@ -199,12 +204,35 @@
   function renderProducts() {
     const q = $("productSearch").value.trim().toLowerCase();
     const rows = productsCache.filter(p => [p.name,p.sku,p.unit].some(v => String(v || "").toLowerCase().includes(q)));
-    $("productRows").innerHTML = rows.length ? rows.map(p => `<tr>
+    $("productRows").innerHTML = rows.length ? rows.map(p => {
+      const stock = Number(p.current_stock ?? p.opening_stock ?? 0);
+      const threshold = Number(p.reorder_level ?? 5);
+      const low = stock <= threshold;
+      return `<tr>
       <td><strong>${escapeHtml(p.name)}</strong><small class="cell-sub">${Number(p.gst_percent || 0)}% GST</small></td>
       <td>${escapeHtml(p.sku || "—")}</td><td>${money(p.sale_rate)}</td>
-      <td>${Number(p.current_stock ?? p.opening_stock ?? 0).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
-      <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`).join("")
+      <td>${stock.toLocaleString("en-IN")} ${escapeHtml(p.unit || "")} ${low ? '<small class="stock-status low">Low stock</small>' : '<small class="stock-status healthy">In stock</small>'}</td>
+      <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`;
+    }).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
+    renderStockSummary();
+  }
+  function renderStockSummary() {
+    const total = productsCache.length;
+    const lowItems = productsCache.filter(p => Number(p.current_stock ?? p.opening_stock ?? 0) <= Number(p.reorder_level ?? 5));
+    const outItems = productsCache.filter(p => Number(p.current_stock ?? p.opening_stock ?? 0) <= 0);
+    const stockValue = productsCache.reduce((sum, p) => sum + Math.max(0, Number(p.current_stock ?? p.opening_stock ?? 0)) * Number(p.purchase_rate || 0), 0);
+    $("stockTotalItems").textContent = total.toLocaleString("en-IN");
+    $("stockLowCount").textContent = lowItems.length.toLocaleString("en-IN");
+    $("stockOutCount").textContent = outItems.length.toLocaleString("en-IN");
+    $("stockValue").textContent = money(stockValue);
+    $("lowStockRows").innerHTML = lowItems.length ? lowItems
+      .sort((a,b) => Number(a.current_stock ?? a.opening_stock ?? 0) - Number(b.current_stock ?? b.opening_stock ?? 0))
+      .map(p => `<tr><td><strong>${escapeHtml(p.name)}</strong><small class="cell-sub">${escapeHtml(p.sku || "No code")}</small></td>
+        <td>${Number(p.current_stock ?? p.opening_stock ?? 0).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
+        <td>${Number(p.reorder_level ?? 5).toLocaleString("en-IN")} ${escapeHtml(p.unit || "")}</td>
+        <td><span class="stock-status ${Number(p.current_stock ?? p.opening_stock ?? 0) <= 0 ? "empty" : "low"}">${Number(p.current_stock ?? p.opening_stock ?? 0) <= 0 ? "Out of stock" : "Reorder"}</span></td></tr>`).join("")
+      : '<tr><td colspan="4">अभी कोई Low Stock item नहीं है।</td></tr>';
   }
   async function loadInvoiceOptions(selectedId = "") {
     const party = $("invoiceParty");
@@ -1215,7 +1243,8 @@
       hsn_code: $("productHsn").value.trim() || null, gst_percent: Number($("productGst").value || 0),
       purchase_rate: Number($("productPurchase").value || 0), sale_rate: Number($("productSale").value || 0),
       opening_stock: Number($("productStock").value || 0),
-      current_stock: Number($("productStock").value || 0) };
+      current_stock: Number($("productStock").value || 0),
+      reorder_level: Number($("productReorderLevel").value || 5) };
     const { error } = await client.from("products").insert(payload);
     if (error) return setMessage("productMessage", error.message, true);
     $("productForm").reset(); $("productUnit").value = "Pcs"; $("productGst").value = "0";
