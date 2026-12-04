@@ -172,7 +172,7 @@
             <div class="panel-heading"><h3>Invoice Items</h3><button id="addInvoiceLine" class="secondary" type="button">+ Add Product</button></div>
             <div id="invoiceLines" class="invoice-lines"></div>
             <div class="invoice-total"><span>Taxable: <strong id="invoiceSubtotal">₹0.00</strong></span><span>GST: <strong id="invoiceTax">₹0.00</strong></span><span>Total: <strong id="invoiceGrandTotal">₹0.00</strong></span></div>
-            <button class="primary" type="submit">Save Draft Invoice</button>
+            <button id="invoiceSubmitButton" class="primary" type="submit">Save Draft Invoice</button> <button id="invoiceEditCancel" class="secondary" type="button" hidden>Cancel Edit</button>
             <p id="invoiceMessage" class="message" role="status"></p>
             <p class="hint">Discount taxable value से घटाकर GST calculate होगा। GSTIN के State Code match होने पर CGST + SGST, अलग होने पर IGST दिखेगा; GSTIN न होने पर tax split verified नहीं माना जाएगा। Discount Subtotal से अधिक नहीं हो सकता। Draft को Post करने से पहले जाँचें; Posting के समय stock validation होगा।</p>
           </form>
