@@ -5,6 +5,11 @@
 
 begin;
 
+-- Keep authorization helpers outside PostgREST's exposed public schema.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
 -- One user may belong to multiple companies, but only once per company.
 create unique index if not exists business_members_business_user_uidx
   on public.business_members (business_id, user_id)
@@ -17,7 +22,7 @@ create index if not exists business_members_user_business_active_idx
 -- Owners are members implicitly. Employees/admins are members through an
 -- explicit business_members row. Client-selected company IDs are never trusted
 -- without this database-side check.
-create or replace function public.is_business_member(p_business_id uuid)
+create or replace function private.is_business_member(p_business_id uuid)
 returns boolean
 language sql
 stable
@@ -41,7 +46,7 @@ $$;
 
 -- Permission check scoped to one business. Owners and business admins have
 -- full access; employees receive only explicitly enabled JSON permissions.
-create or replace function public.has_business_scope_permission(
+create or replace function private.has_business_scope_permission(
   p_business_id uuid,
   p_permission text
 )
@@ -71,14 +76,14 @@ as $$
   );
 $$;
 
-revoke all on function public.is_business_member(uuid) from public, anon;
-revoke all on function public.has_business_scope_permission(uuid, text) from public, anon;
-grant execute on function public.is_business_member(uuid) to authenticated;
-grant execute on function public.has_business_scope_permission(uuid, text) to authenticated;
+revoke all on function private.is_business_member(uuid) from public, anon;
+revoke all on function private.has_business_scope_permission(uuid, text) from public, anon;
+grant execute on function private.is_business_member(uuid) to authenticated;
+grant execute on function private.has_business_scope_permission(uuid, text) to authenticated;
 
-comment on function public.is_business_member(uuid) is
+comment on function private.is_business_member(uuid) is
   'Returns true only when the authenticated user owns or is an active member of the requested business.';
-comment on function public.has_business_scope_permission(uuid, text) is
+comment on function private.has_business_scope_permission(uuid, text) is
   'Checks owner/admin status or an explicitly enabled employee permission for one business.';
 
 commit;
