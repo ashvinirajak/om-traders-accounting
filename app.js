@@ -342,7 +342,7 @@
   }
 
   function openWhatsAppComposer(phone, message, popup) {
-    const digits = String(phone || "").replace(/\\D/g, "");
+    const digits = String(phone || "").replace(/\D/g, "");
     const number = digits.length === 10 ? "91" + digits : (digits.length === 12 && digits.startsWith("91") ? digits : "");
     const url = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
     if (popup && !popup.closed) popup.location.href = url;
@@ -369,7 +369,7 @@
       "Date: " + inv.invoice_date,
       "Total Amount: " + money(inv.total_amount),
       "कृपया भुगतान/बिल की पुष्टि करें। धन्यवाद।"
-    ].join("\\n");
+    ].join("\n");
     openWhatsAppComposer(party.phone, message, popup);
   }
 
@@ -403,7 +403,7 @@
     const businessName = businessResult.data?.business_name || "LekhaNova Business";
     const message = [
       "नमस्ते " + (party.name || "जी") + ",",
-      businessName + की ओर से विनम्र Payment Reminder.",
+      businessName + " की ओर से विनम्र Payment Reminder."",
       "आपके खाते में बकाया राशि: " + money(due),
       "कृपया सुविधा अनुसार भुगतान करें। यदि भुगतान कर चुके हैं तो इस संदेश को अनदेखा करें। धन्यवाद।"
     ].join("\\n");
