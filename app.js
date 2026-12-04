@@ -1155,6 +1155,13 @@
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
+  $("quickAddPartyToggle").addEventListener("click", () => {
+    if (!hasPermission("parties")) return setMessage("quickPartyMessage", "नई Party जोड़ने के लिए Admin से Parties permission लें।", true);
+    $("quickAddPartyPanel").hidden = !$("quickAddPartyPanel").hidden;
+    if (!$("quickAddPartyPanel").hidden) $("quickPartyName").focus();
+  });
+  $("quickAddPartyCancel").addEventListener("click", () => { $("quickAddPartyPanel").hidden = true; $("quickPartyMessage").textContent = ""; });
+  $("quickAddPartySave").addEventListener("click", () => saveQuickInvoiceParty().catch(error => setMessage("quickPartyMessage", error.message || "Party सेव नहीं हुई।", true)));
   $('invoiceType').addEventListener('change',()=>{loadInvoiceOptions();document.querySelectorAll('.invoice-line').forEach(row=>{const p=productsCache.find(x=>x.id===row.querySelector('.line-product').value);if(p)row.querySelector('.line-rate').value=$('invoiceType').value==='sale'?Number(p.sale_rate||0):Number(p.purchase_rate||0);});invoiceAmounts();});
   $('addInvoiceLine').addEventListener('click',addInvoiceLine);
   $('invoiceForm').addEventListener('submit',async event=>{
