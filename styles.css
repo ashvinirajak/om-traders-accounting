@@ -117,3 +117,13 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 .gst-quick-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .gst-quick-results span{display:grid;gap:4px;font-size:12px}
 @media(max-width:560px){.gst-quick-results{grid-template-columns:1fr 1fr}}
+
+/* Quick-create Customer / Supplier inside invoice entry */
+.inline-select-action{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.inline-select-action select{flex:1;min-width:180px}
+.quick-add-party{margin-top:12px;padding:14px;border:1px solid var(--border,#d9dce5);border-radius:12px;background:var(--surface,#fff)}
+.quick-add-party h4{margin:0 0 10px}
+.quick-add-party .form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-add-party .form-row>div{min-width:0}
+.quick-add-party input{width:100%;box-sizing:border-box}
+@media(max-width:600px){.quick-add-party .form-row{grid-template-columns:1fr}.inline-select-action button{white-space:nowrap}}
