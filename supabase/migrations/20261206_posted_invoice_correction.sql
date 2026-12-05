@@ -38,6 +38,7 @@ declare
  v_invoice public.invoices%rowtype;
  v_line jsonb;
  v_product_id uuid;
+ v_item_id uuid;
  v_qty numeric(14,3);
  v_rate numeric(14,2);
  v_gst numeric(7,3);
@@ -87,11 +88,6 @@ begin
  select exists(select 1 from public.transactions t where t.owner_id=p_owner_id and t.invoice_id=p_invoice_id) into v_linked;
  if v_linked and p_party_id is distinct from v_invoice.party_id then
   raise exception 'Party cannot be changed while this invoice has linked Payment/Receipt entries';
- end if;
- if coalesce((select sum(t.amount) from public.transactions t where t.owner_id=p_owner_id and t.invoice_id=p_invoice_id),0)
-   > round(coalesce((select sum((x->>'quantity')::numeric*(x->>'rate')::numeric) from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) x),0),2)
-      + coalesce(p_discount,0) + 1000000000 then
-  raise exception 'Invalid payment reconciliation';
  end if;
  if p_lines is null or jsonb_typeof(p_lines)<>'array' then raise exception 'Invoice items are required'; end if;
  v_count:=jsonb_array_length(p_lines);
@@ -174,9 +170,9 @@ begin
   select p.name into v_name from public.products p where p.id=v_product_id and p.owner_id=p_owner_id;
   insert into public.invoice_items(owner_id,invoice_id,product_id,description,quantity,rate,gst_percent,amount)
   values(p_owner_id,p_invoice_id,v_product_id,v_name,v_qty,v_rate,v_gst,v_amount)
-  returning id into v_product_id;
+  returning id into v_item_id;
   insert into public.stock_movements(owner_id,product_id,invoice_id,invoice_item_id,movement_type,quantity)
-  values(p_owner_id,(v_line->>'product_id')::uuid,p_invoice_id,v_product_id,v_invoice.invoice_type,v_qty);
+  values(p_owner_id,(v_line->>'product_id')::uuid,p_invoice_id,v_item_id,v_invoice.invoice_type,v_qty);
  end loop;
  v_tax:=round(v_tax,2);
  v_total:=round(greatest(0,v_subtotal+v_tax-v_discount),2);
