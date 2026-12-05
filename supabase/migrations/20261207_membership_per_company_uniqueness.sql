@@ -16,6 +16,16 @@ begin
     raise exception
       'Cannot enable per-company memberships: business_members contains rows without business_id. Backfill and verify these rows first.';
   end if;
+
+  if exists (
+    select 1
+    from public.business_members
+    group by business_id, user_id
+    having count(*) > 1
+  ) then
+    raise exception
+      'Cannot enable per-company memberships: duplicate (business_id, user_id) rows must be reviewed first.';
+  end if;
 end
 $$;
 
