@@ -12,6 +12,7 @@
   let productsCache = [];
   let accountingAccountsCache = [];
   let editingInvoiceId = null;
+  let editingPostedInvoiceId = null;
   let editingPartyId = null;
   let editingProductId = null;
   let editingTransactionId = null;
@@ -325,6 +326,19 @@
     $("quickPartyGstin").value = "";
     $("quickPartyAddress").value = "";
     setMessage("invoiceMessage", "नया " + (type === "customer" ? "Customer" : "Supplier") + " सेव होकर Invoice में चुन लिया गया।");
+  }
+  async function editPostedInvoice(id) {
+    const { data: invoice, error } = await client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)").eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+    if (error) return setMessage("invoiceMessage", "Posted Invoice नहीं खुला: " + error.message, true);
+    if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) return alert("इस Invoice को edit करने की अनुमति नहीं है।");
+    $("invoiceType").value = invoice.invoice_type; $("invoiceType").dispatchEvent(new Event("change")); $("invoiceType").disabled = true;
+    $("invoiceNumber").value = invoice.invoice_no || ""; $("invoiceDate").value = invoice.invoice_date || ""; $("invoiceDate").disabled = true;
+    $("invoiceDiscount").value = Number(invoice.discount || 0); await loadInvoiceOptions(invoice.party_id); $("invoiceLines").innerHTML = "";
+    (invoice.invoice_items || []).forEach(item => { addInvoiceLine(); const row = $("invoiceLines").lastElementChild; row.querySelector(".line-product").value = item.product_id || ""; row.querySelector(".line-qty").value = item.quantity; row.querySelector(".line-rate").value = item.rate; row.querySelector(".line-gst").value = item.gst_percent; });
+    if (!invoice.invoice_items?.length) addInvoiceLine(); editingPostedInvoiceId = invoice.id;
+    $("invoiceSubmitButton").textContent = "Update Posted Invoice"; $("invoiceEditCancel").hidden = false; invoiceAmounts();
+    setMessage("invoiceMessage", "Posted Invoice Correction mode में खुला है। तारीख और Invoice type लॉक हैं; Product, मात्रा, Rate, GST और Discount बदल सकते हैं।");
+    $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   async function editDraftInvoice(id) {
     const { data: invoice, error } = await client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)").eq("id", id).eq("owner_id", businessOwnerId).eq("status", "draft").single();
