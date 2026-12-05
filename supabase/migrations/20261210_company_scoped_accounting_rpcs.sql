@@ -148,8 +148,7 @@ begin
   )
   select coalesce(sum(
     case
-      when a.account_type = 'income' then l.credit - l.debit
-      when a.account_type = 'expense' then l.debit - l.credit
+      when a.account_type in ('income', 'expense') then l.credit - l.debit
       else 0
     end
   ), 0)
