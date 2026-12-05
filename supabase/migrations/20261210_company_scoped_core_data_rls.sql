@@ -61,6 +61,15 @@ using (
     when 'purchase' then (select private.has_business_scope_permission(business_id, 'purchase'))
     else false
   end
+  and (
+    party_id is null
+    or exists (
+      select 1 from public.parties p
+       where p.id = invoices.party_id
+         and p.business_id = invoices.business_id
+         and p.owner_id = invoices.owner_id
+    )
+  )
 )
 with check (
   business_id is not null
@@ -69,6 +78,15 @@ with check (
     when 'purchase' then (select private.has_business_scope_permission(business_id, 'purchase'))
     else false
   end
+  and (
+    party_id is null
+    or exists (
+      select 1 from public.parties p
+       where p.id = invoices.party_id
+         and p.business_id = invoices.business_id
+         and p.owner_id = invoices.owner_id
+    )
+  )
 );
 
 -- Invoice items inherit permission from their parent invoice and must match
@@ -85,6 +103,15 @@ using (
      where i.id = invoice_items.invoice_id
        and i.business_id = invoice_items.business_id
        and i.owner_id = invoice_items.owner_id
+       and (
+         invoice_items.product_id is null
+         or exists (
+           select 1 from public.products p
+            where p.id = invoice_items.product_id
+              and p.business_id = invoice_items.business_id
+              and p.owner_id = invoice_items.owner_id
+         )
+       )
        and case i.invoice_type
          when 'sale' then (select private.has_business_scope_permission(i.business_id, 'sales'))
          when 'purchase' then (select private.has_business_scope_permission(i.business_id, 'purchase'))
@@ -100,6 +127,15 @@ with check (
      where i.id = invoice_items.invoice_id
        and i.business_id = invoice_items.business_id
        and i.owner_id = invoice_items.owner_id
+       and (
+         invoice_items.product_id is null
+         or exists (
+           select 1 from public.products p
+            where p.id = invoice_items.product_id
+              and p.business_id = invoice_items.business_id
+              and p.owner_id = invoice_items.owner_id
+         )
+       )
        and case i.invoice_type
          when 'sale' then (select private.has_business_scope_permission(i.business_id, 'sales'))
          when 'purchase' then (select private.has_business_scope_permission(i.business_id, 'purchase'))
@@ -127,6 +163,24 @@ with check (
     when 'payment' then (select private.has_business_scope_permission(business_id, 'purchase'))
     else false
   end
+  and (
+    party_id is null
+    or exists (
+      select 1 from public.parties p
+       where p.id = transactions.party_id
+         and p.business_id = transactions.business_id
+         and p.owner_id = transactions.owner_id
+    )
+  )
+  and (
+    invoice_id is null
+    or exists (
+      select 1 from public.invoices i
+       where i.id = transactions.invoice_id
+         and i.business_id = transactions.business_id
+         and i.owner_id = transactions.owner_id
+    )
+  )
 );
 
 -- Stock history is read-only from the browser; stock movements are written by
