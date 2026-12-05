@@ -212,3 +212,7 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
     -webkit-overflow-scrolling:touch;
   }
 }
+
+
+/* The Gateway itself is the navigation home; hide the secondary module bar there only. */
+#appView.page-mode.gateway-mode>.tally-menu{display:none}
