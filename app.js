@@ -12,6 +12,8 @@
   let productsCache = [];
   let accountingAccountsCache = [];
   let editingInvoiceId = null;
+  let editingPartyId = null;
+  let editingProductId = null;
 
   // UI checks are convenience only; Supabase RLS/RPC remains the security boundary.
   const hasPermission = (key) => currentRole === "admin" || currentPermissions[key] === true;
@@ -162,10 +164,19 @@
     $("roleTag").textContent = currentRole === "admin" ? "Admin" : "Employee";
   }
 
+  async function fetchAllRows(buildQuery, pageSize = 500) {
+    const rows = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await buildQuery().range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < pageSize) return rows;
+    }
+  }
   async function loadParties() {
-    const { data, error } = await client.from("parties")
-      .select("id,name,party_type,phone,opening_balance").eq("owner_id", businessOwnerId)
-      .order("name", { ascending: true });
+    const data = await fetchAllRows(() => client.from("parties")
+      .select("id,name,party_type,phone,gstin,address,opening_balance").eq("owner_id", businessOwnerId)
+      .order("name", { ascending: true }));
     if (error) throw error;
     partiesCache = data || [];
     renderParties();
@@ -180,14 +191,14 @@
     $("partyRows").innerHTML = rows.length ? rows.map(p => `<tr>
       <td><strong>${escapeHtml(p.name)}</strong></td><td>${escapeHtml(p.party_type)}</td>
       <td>${escapeHtml(p.phone || "—")}</td><td>${money(p.opening_balance)}</td>
-      <td>${hasPermission("parties") ? `<button class="table-action danger" data-delete-party="${p.id}" aria-label="Delete party">Delete</button>` : "—"}</td></tr>`).join("")
+      <td>${hasPermission("parties") ? `<button class="table-action" data-edit-party="${p.id}">Edit</button> <button class="table-action danger" data-delete-party="${p.id}" aria-label="Delete party">Delete</button>` : "—"}</td></tr>`).join("")
       : '<tr><td colspan="5">कोई Party नहीं मिली।</td></tr>';
     $("partyListMessage").textContent = `${partiesCache.length} parties saved`;
   }
   async function loadProducts() {
-    let result = await client.from("products")
-      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent,reorder_level")
-      .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+    let result = {data: await fetchAllRows(() => client.from("products")
+      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent,reorder_level,hsn_code")
+      .eq("owner_id", businessOwnerId).order("name", { ascending: true })), error:null};
     if (result.error && /current_stock|reorder_level/.test(String(result.error.message || ""))) {
       result = await client.from("products")
         .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
@@ -221,7 +232,7 @@
       <td><strong>${escapeHtml(p.name)}</strong><small class="cell-sub">${Number(p.gst_percent || 0)}% GST</small></td>
       <td>${escapeHtml(p.sku || "—")}</td><td>${money(p.sale_rate)}</td>
       <td>${stock.toLocaleString("en-IN")} ${escapeHtml(p.unit || "")} ${low ? '<small class="stock-status low">Low stock</small>' : '<small class="stock-status healthy">In stock</small>'}</td>
-      <td>${hasPermission("stock") ? `<button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`;
+      <td>${hasPermission("stock") ? `<button class="table-action" data-edit-product="${p.id}">Edit</button> <button class="table-action danger" data-delete-product="${p.id}" aria-label="Delete product">Delete</button>` : "—"}</td></tr>`;
     }).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
     renderStockSummary();
@@ -356,12 +367,10 @@
     invoiceAmounts();
   }
   async function loadDraftInvoices() {
-    const { data, error } = await client.from("invoices")
+    const data = await fetchAllRows(() => client.from("invoices")
       .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name,phone)")
-      .eq("owner_id", businessOwnerId)
-      .in("status", ["draft","posted"])
-      .order("created_at", { ascending: false }).limit(50);
-    if (error) throw error;
+      .eq("owner_id", businessOwnerId).in("status", ["draft","posted"])
+      .order("created_at", { ascending: false }));
     $("invoiceRows").innerHTML = data?.length ? data.map(row => `<tr>
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
@@ -531,9 +540,9 @@
 
   async function loadTransactions() {
     const [tx, inv] = await Promise.all([
-      client.from("transactions").select("id,party_id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
-        .eq("owner_id",businessOwnerId).order("transaction_date",{ascending:false}).limit(100),
-      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id",businessOwnerId).eq("status","posted")
+      fetchAllRows(() => client.from("transactions").select("id,party_id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
+        .eq("owner_id",businessOwnerId).order("transaction_date",{ascending:false})).then(data=>({data,error:null})),
+      fetchAllRows(() => client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id",businessOwnerId).eq("status","posted")).then(data=>({data,error:null}))
     ]);
     if(tx.error) throw tx.error; if(inv.error) throw inv.error;
     const map=new Map();
@@ -1044,21 +1053,20 @@
     const canSales = hasPermission("sales");
     const canPurchase = hasPermission("purchase");
     const queries = [
-      client.from("accounting_vouchers")
+      fetchAllRows(() => client.from("accounting_vouchers")
         .select("id,voucher_no,voucher_type,voucher_date,narration,total_debit,total_credit,status,created_at")
-        .eq("owner_id", businessOwnerId)
-        .order("voucher_date", { ascending: false }).limit(100),
+        .eq("owner_id", businessOwnerId).order("voucher_date", { ascending: false })).then(data=>({data,error:null})),
       (canSales || canPurchase)
-        ? client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,created_at,parties(name)")
+        ? fetchAllRows(() => client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,created_at,parties(name)")
             .eq("owner_id", businessOwnerId).eq("status", "posted")
             .in("invoice_type", [ ...(canSales ? ["sale"] : []), ...(canPurchase ? ["purchase"] : []) ])
-            .order("invoice_date", { ascending: false }).limit(100)
+            .order("invoice_date", { ascending: false })).then(data=>({data,error:null}))
         : Promise.resolve({data:[],error:null}),
       (canSales || canPurchase)
-        ? client.from("transactions").select("id,transaction_type,transaction_date,amount,reference_no,created_at,parties(name)")
+        ? fetchAllRows(() => client.from("transactions").select("id,transaction_type,transaction_date,amount,reference_no,created_at,parties(name)")
             .eq("owner_id", businessOwnerId)
             .in("transaction_type", [ ...(canSales ? ["receipt"] : []), ...(canPurchase ? ["payment"] : []) ])
-            .order("transaction_date", { ascending: false }).limit(100)
+            .order("transaction_date", { ascending: false })).then(data=>({data,error:null}))
         : Promise.resolve({data:[],error:null})
     ];
     const [manual, invoices, transactions] = await Promise.all(queries);
@@ -1315,19 +1323,36 @@
     await loadDashboard();
   });
 
+  for (const [formId, kind] of [["partyForm","party"],["productForm","product"]]) {
+    const form=$(formId), cancel=document.createElement("button");
+    cancel.type="button"; cancel.className="secondary"; cancel.textContent="Cancel Edit"; cancel.hidden=true;
+    cancel.dataset.cancelMasterEdit=kind; form.querySelector('button[type="submit"]').insertAdjacentElement("afterend",cancel);
+    cancel.addEventListener("click",()=>{
+      if(kind==="party") editingPartyId=null; else {editingProductId=null;$("productStock").disabled=false;}
+      form.reset();
+      if(kind==="party") $("partyOpening").value="0";
+      else {$("productUnit").value="Pcs";$("productGst").value="0";$("productPurchase").value="0";$("productSale").value="0";$("productStock").value="0";$("productReorderLevel").value="5";}
+      form.querySelector('button[type="submit"]').textContent=kind==="party"?"+ Party Save करें":"+ Product Save करें";
+      cancel.hidden=true; setMessage(kind==="party"?"partyMessage":"productMessage","Edit रद्द कर दिया गया।");
+    });
+  }
   $("partyForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!currentUser) return;
     if (!hasPermission("parties")) return setMessage("partyMessage", "आपको Party जोड़ने की अनुमति नहीं है।", true);
     setMessage("partyMessage", "Saving…");
-    const payload = { owner_id: businessOwnerId, name: $("partyName").value.trim(),
-      party_type: $("partyType").value, phone: $("partyPhone").value.trim() || null,
-      gstin: $("partyGstin").value.trim().toUpperCase() || null,
+    const payload = { owner_id: businessOwnerId, name: $("partyName").value.trim(), party_type: $("partyType").value,
+      phone: $("partyPhone").value.trim() || null, gstin: $("partyGstin").value.trim().toUpperCase() || null,
       address: $("partyAddress").value.trim() || null, opening_balance: Number($("partyOpening").value || 0) };
-    const { error } = await client.from("parties").insert(payload);
-    if (error) return setMessage("partyMessage", error.message, true);
+    const result = editingPartyId
+      ? await client.from("parties").update(payload).eq("id", editingPartyId).eq("owner_id", businessOwnerId)
+      : await client.from("parties").insert(payload);
+    if (result.error) return setMessage("partyMessage", result.error.message, true);
+    const changed = Boolean(editingPartyId); editingPartyId = null;
     $("partyForm").reset(); $("partyOpening").value = "0";
-    setMessage("partyMessage", "Party सफलतापूर्वक सेव हो गई।");
+    $("partyForm").querySelector('[data-cancel-master-edit="party"]').hidden = true;
+    $("partyForm").querySelector('button[type="submit"]').textContent = "+ Party Save करें";
+    setMessage("partyMessage", changed ? "Party Update हो गई।" : "Party सफलतापूर्वक सेव हो गई।");
     try { await refreshMasters(); } catch (e) { setMessage("partyMessage", e.message, true); }
   });
 
@@ -1340,14 +1365,18 @@
       sku: $("productSku").value.trim() || null, unit: $("productUnit").value.trim() || "Pcs",
       hsn_code: $("productHsn").value.trim() || null, gst_percent: Number($("productGst").value || 0),
       purchase_rate: Number($("productPurchase").value || 0), sale_rate: Number($("productSale").value || 0),
-      opening_stock: Number($("productStock").value || 0),
-      current_stock: Number($("productStock").value || 0),
       reorder_level: Number($("productReorderLevel").value || 5) };
-    const { error } = await client.from("products").insert(payload);
-    if (error) return setMessage("productMessage", error.message, true);
+    if (!editingProductId) { payload.opening_stock = Number($("productStock").value || 0); payload.current_stock = payload.opening_stock; }
+    const result = editingProductId
+      ? await client.from("products").update(payload).eq("id", editingProductId).eq("owner_id", businessOwnerId)
+      : await client.from("products").insert(payload);
+    if (result.error) return setMessage("productMessage", result.error.message, true);
+    const changed = Boolean(editingProductId); editingProductId = null;
     $("productForm").reset(); $("productUnit").value = "Pcs"; $("productGst").value = "0";
-    $("productPurchase").value = "0"; $("productSale").value = "0"; $("productStock").value = "0";
-    setMessage("productMessage", "Product सफलतापूर्वक सेव हो गया।");
+    $("productPurchase").value = "0"; $("productSale").value = "0"; $("productStock").value = "0"; $("productStock").disabled = false;
+    $("productForm").querySelector('[data-cancel-master-edit="product"]').hidden = true;
+    $("productForm").querySelector('button[type="submit"]').textContent = "+ Product Save करें";
+    setMessage("productMessage", changed ? "Product Update हो गया। Stock quantity सुरक्षित रखी गई है।" : "Product सफलतापूर्वक सेव हो गया।");
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
@@ -1446,6 +1475,12 @@
   $("stockHistoryFrom").addEventListener("change", () => loadStockMovementHistory());
   $("stockHistoryTo").addEventListener("change", () => loadStockMovementHistory());
   $("partyRows").addEventListener("click", async (event) => {
+    const edit=event.target.closest("[data-edit-party]");
+    if(edit){if(!hasPermission("parties"))return;const p=partiesCache.find(x=>x.id===edit.dataset.editParty);if(!p)return;
+      editingPartyId=p.id;$("partyName").value=p.name||"";$("partyType").value=p.party_type||"customer";$("partyPhone").value=p.phone||"";
+      $("partyGstin").value=p.gstin||"";$("partyAddress").value=p.address||"";$("partyOpening").value=Number(p.opening_balance||0);
+      $("partyForm").querySelector('button[type="submit"]').textContent="Update Party";$("partyForm").querySelector('[data-cancel-master-edit="party"]').hidden=false;
+      setMessage("partyMessage","Party Edit mode में है। बदलाव करके Update Party दबाएँ।");$("partyForm").scrollIntoView({behavior:"smooth",block:"center"});return;}
     const button = event.target.closest("[data-delete-party]");
     if (!button) return;
     if (!hasPermission("parties")) return setMessage("partyListMessage", "आपको Party हटाने की अनुमति नहीं है।", true);
@@ -1455,6 +1490,15 @@
     try { await refreshMasters(); } catch (e) { setMessage("partyListMessage", e.message, true); }
   });
   $("productRows").addEventListener("click", async (event) => {
+    const edit=event.target.closest("[data-edit-product]");
+    if(edit){if(!hasPermission("stock"))return;const p=productsCache.find(x=>x.id===edit.dataset.editProduct);if(!p)return;
+      editingProductId=p.id;$("productName").value=p.name||"";$("productSku").value=p.sku||"";$("productUnit").value=p.unit||"Pcs";
+      $("productHsn").value=p.hsn_code||"";$("productGst").value=Number(p.gst_percent||0);$("productPurchase").value=Number(p.purchase_rate||0);
+      $("productSale").value=Number(p.sale_rate||0);$("productStock").value=Number(p.current_stock??p.opening_stock??0);$("productStock").disabled=true;
+      $("productReorderLevel").value=Number(p.reorder_level??5);$("productForm").querySelector('button[type="submit"]').textContent="Update Product";
+      $("productForm").querySelector('[data-cancel-master-edit="product"]').hidden=false;
+      setMessage("productMessage","Product Edit mode में है। Stock quantity को सुरक्षित रखने के लिए यहाँ नहीं बदला जा सकता।");
+      $("productForm").scrollIntoView({behavior:"smooth",block:"center"});return;}
     const button = event.target.closest("[data-delete-product]");
     if (!button) return;
     if (!hasPermission("stock")) return setMessage("productMessage", "आपको Product हटाने की अनुमति नहीं है।", true);
