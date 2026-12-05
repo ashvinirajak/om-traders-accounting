@@ -1146,7 +1146,7 @@
       return setMessage("accountingVoucherMessage", "Voucher Post नहीं हुआ: कुल Debit और Credit बराबर होने चाहिए।", true);
     }
     const payload = {
-      p_owner_id: businessOwnerId, business_id: currentBusinessId,
+      p_owner_id: businessOwnerId,
       p_voucher_no: $("accountingVoucherNo").value.trim(),
       p_voucher_type: $("accountingVoucherType").value,
       p_voucher_date: $("accountingVoucherDate").value,
@@ -1214,7 +1214,11 @@
   async function collectBusinessBackup() {
     const data = {};
     for (const table of BACKUP_TABLES) {
-      const { data: rows, error } = await client.from(table).select("*").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId);
+      const query = client.from(table).select("*");
+      const scopedQuery = table === "businesses"
+        ? query.eq("id", currentBusinessId)
+        : query.eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId);
+      const { data: rows, error } = await scopedQuery;
       if (error) throw new Error(table + ": " + error.message);
       data[table] = rows || [];
     }
@@ -1363,7 +1367,7 @@
     });
     if (error) return setMessage("newCompanyMessage", error.message, true);
     const { data, error: listError } = await client.from("businesses")
-      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
+      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId)
       .order("created_at", { ascending: true });
     if (listError) return setMessage("newCompanyMessage", "Company बन गई, लेकिन सूची Refresh नहीं हुई: " + listError.message, true);
     accessibleBusinesses = data || [];
@@ -1398,7 +1402,7 @@
       if (error) return setMessage("businessMessage", error.message, true);
     }
     const { data: refreshed, error: refreshError } = await client.from("businesses")
-      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
+      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId)
       .order("created_at", { ascending: true });
     if (refreshError) return setMessage("businessMessage", refreshError.message, true);
     accessibleBusinesses = refreshed || [];
@@ -1462,18 +1466,18 @@
     const header={owner_id:businessOwnerId,business_id:currentBusinessId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
     if(editingInvoiceId){
       const id=editingInvoiceId;
-      const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('status','draft').single();
+      const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId).eq('business_id',currentBusinessId).eq('status','draft').single();
       if(oldError)return setMessage('invoiceMessage','Draft सुरक्षित नहीं मिला: '+oldError.message,true);
-      const {error:updateError}=await client.from('invoices').update(header).eq('id',id).eq('owner_id',businessOwnerId).eq('status','draft');
+      const {error:updateError}=await client.from('invoices').update(header).eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId).eq('business_id',currentBusinessId).eq('status','draft');
       if(updateError)return setMessage('invoiceMessage',updateError.message,true);
-      const {error:deleteError}=await client.from('invoice_items').delete().eq('invoice_id',id).eq('owner_id',businessOwnerId);
-      if(deleteError){await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','पुराने items नहीं हटे; पुराना Draft सुरक्षित रखा गया। '+deleteError.message,true);}
+      const {error:deleteError}=await client.from('invoice_items').delete().eq('invoice_id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId);
+      if(deleteError){await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId);return setMessage('invoiceMessage','पुराने items नहीं हटे; पुराना Draft सुरक्षित रखा गया। '+deleteError.message,true);}
       const newItems=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,business_id:currentBusinessId,invoice_id:id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
       const {error:itemError}=await client.from('invoice_items').insert(newItems);
       if(itemError){
         const restore=(old.invoice_items||[]).map(x=>({...x,owner_id:businessOwnerId,business_id:currentBusinessId,invoice_id:id}));
         const restored=await client.from('invoice_items').insert(restore);
-        await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId);
+        await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId);
         return setMessage('invoiceMessage',restored.error?'Update विफल और पुराने items restore नहीं हुए: '+restored.error.message:'Update विफल; पुराना Draft restore कर दिया गया। '+itemError.message,true);
       }
     } else {
@@ -1481,7 +1485,7 @@
       if(error)return setMessage('invoiceMessage',error.message,true);
       const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,business_id:currentBusinessId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
       const {error:itemError}=await client.from('invoice_items').insert(items);
-      if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
+      if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
     }
     cancelInvoiceEdit();
     await loadDraftInvoices();
