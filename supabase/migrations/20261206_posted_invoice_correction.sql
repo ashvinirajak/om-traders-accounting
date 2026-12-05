@@ -185,7 +185,7 @@ begin
  end if;
  update public.invoices
  set invoice_no=trim(p_invoice_no),party_id=p_party_id,subtotal=v_subtotal,tax_amount=v_tax,
-  discount=v_discount,total_amount=v_total,notes=nullif(trim(coalesce(p_notes,'')),'')
+  discount=v_discount,total_amount=v_total,notes=case when p_notes is null then notes else nullif(trim(p_notes),'') end
  where id=p_invoice_id and owner_id=p_owner_id and status='posted';
 
  delete from public.journal_entries where owner_id=p_owner_id and source_type='invoice' and source_id=p_invoice_id;
