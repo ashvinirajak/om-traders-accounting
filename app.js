@@ -1467,9 +1467,9 @@
     const header={owner_id:businessOwnerId,business_id:currentBusinessId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
     if(editingInvoiceId){
       const id=editingInvoiceId;
-      const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId).eq('business_id',currentBusinessId).eq('status','draft').single();
+      const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId).eq('status','draft').single();
       if(oldError)return setMessage('invoiceMessage','Draft सुरक्षित नहीं मिला: '+oldError.message,true);
-      const {error:updateError}=await client.from('invoices').update(header).eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId).eq('business_id',currentBusinessId).eq('status','draft');
+      const {error:updateError}=await client.from('invoices').update(header).eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId).eq('status','draft');
       if(updateError)return setMessage('invoiceMessage',updateError.message,true);
       const {error:deleteError}=await client.from('invoice_items').delete().eq('invoice_id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId);
       if(deleteError){await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId).eq('business_id',currentBusinessId);return setMessage('invoiceMessage','पुराने items नहीं हटे; पुराना Draft सुरक्षित रखा गया। '+deleteError.message,true);}
