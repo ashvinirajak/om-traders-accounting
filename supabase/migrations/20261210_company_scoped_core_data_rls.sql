@@ -155,6 +155,24 @@ using (
     when 'payment' then (select private.has_business_scope_permission(business_id, 'purchase'))
     else false
   end
+  and (
+    party_id is null
+    or exists (
+      select 1 from public.parties p
+       where p.id = transactions.party_id
+         and p.business_id = transactions.business_id
+         and p.owner_id = transactions.owner_id
+    )
+  )
+  and (
+    invoice_id is null
+    or exists (
+      select 1 from public.invoices i
+       where i.id = transactions.invoice_id
+         and i.business_id = transactions.business_id
+         and i.owner_id = transactions.owner_id
+    )
+  )
 )
 with check (
   business_id is not null
