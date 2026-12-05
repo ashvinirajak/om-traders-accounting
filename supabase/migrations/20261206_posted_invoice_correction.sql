@@ -16,8 +16,12 @@ drop policy if exists "Business members can read invoice edit history" on public
 create policy "Business members can read invoice edit history"
 on public.invoice_edit_audit for select to authenticated
 using (
-  public.has_business_permission(owner_id,'sales')
-  or public.has_business_permission(owner_id,'purchase')
+  exists (
+    select 1 from public.invoices i
+    where i.id=invoice_edit_audit.invoice_id
+      and public.has_business_permission(invoice_edit_audit.owner_id,
+        case when i.invoice_type='sale' then 'sales' else 'purchase' end)
+  )
 );
 
 create or replace function public.update_om_posted_invoice(
@@ -203,7 +207,8 @@ begin
  select jsonb_build_object(
   'invoice',(select to_jsonb(i) from public.invoices i where i.id=p_invoice_id),
   'items',(select coalesce(jsonb_agg(to_jsonb(ii) order by ii.id),'[]'::jsonb) from public.invoice_items ii where ii.invoice_id=p_invoice_id),
-  'stock_movements',(select coalesce(jsonb_agg(to_jsonb(sm) order by sm.id),'[]'::jsonb) from public.stock_movements sm where sm.invoice_id=p_invoice_id)
+  'stock_movements',(select coalesce(jsonb_agg(to_jsonb(sm) order by sm.id),'[]'::jsonb) from public.stock_movements sm where sm.invoice_id=p_invoice_id),
+  'journal',(select coalesce(jsonb_agg(jsonb_build_object('entry',to_jsonb(je),'lines',(select coalesce(jsonb_agg(to_jsonb(jl)),'[]'::jsonb) from public.journal_entry_lines jl where jl.journal_entry_id=je.id))),'[]'::jsonb) from public.journal_entries je where je.owner_id=p_owner_id and je.source_type='invoice' and je.source_id=p_invoice_id)
  ) into v_new_snapshot;
  insert into public.invoice_edit_audit(owner_id,invoice_id,edited_by,old_snapshot,new_snapshot)
  values(p_owner_id,p_invoice_id,auth.uid(),v_old_snapshot,v_new_snapshot);
