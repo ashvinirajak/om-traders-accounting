@@ -50,54 +50,66 @@
     showPage($(initialPage) ? initialPage : "gateway", !$(initialPage));
   }
 
-  // Resolve the signed-in user's business. All accounting rows belong to owner_id,
-  // not necessarily to the employee's auth user ID.
+  // Resolve every company the signed-in user owns or actively belongs to.
+  // A user may own one company and also be an employee/admin in another.
   async function loadBusinessContext() {
     const storedBusinessId = localStorage.getItem("lekhanova_active_business_" + currentUser.id);
-    const owned = await client.from("businesses").select("id,owner_id,business_name,created_at")
+    const { data: ownedResult, error: ownedError } = await client.from("businesses")
+      .select("id,owner_id,business_name,created_at")
       .eq("owner_id", currentUser.id).order("created_at", { ascending: true });
-    if (owned.error) throw owned.error;
+    if (ownedError) throw ownedError;
 
-    if ((owned.data || []).length) {
-      businessOwnerId = currentUser.id;
-      currentRole = "admin";
-      currentPermissions = {};
-      accessibleBusinesses = owned.data || [];
-    } else {
-      const { data: memberships, error } = await client.from("business_members")
-        .select("owner_id,business_id,role,permissions,is_active")
-        .eq("user_id", currentUser.id).eq("is_active", true);
+    const { data: memberships, error: membershipListError } = await client.from("business_members")
+      .select("owner_id,business_id,role,permissions,is_active")
+      .eq("user_id", currentUser.id).eq("is_active", true);
+    if (membershipListError) throw membershipListError;
+
+    const ownedBusinesses = ownedResult || [];
+    const activeMemberships = memberships || [];
+    const businessIds = [...new Set(activeMemberships.map(row => row.business_id).filter(Boolean))];
+    if (activeMemberships.length && !businessIds.length) {
+      throw new Error("Employee की Company Mapping अधूरी है। Owner से संपर्क करें।");
+    }
+
+    let memberBusinesses = [];
+    if (businessIds.length) {
+      const { data, error } = await client.from("businesses")
+        .select("id,owner_id,business_name,created_at").in("id", businessIds)
+        .order("created_at", { ascending: true });
       if (error) throw error;
-      if (!memberships?.length) {
-        businessOwnerId = currentUser.id;
-        currentRole = "admin";
-        currentPermissions = {};
-        accessibleBusinesses = [];
-      }
-      const businessIds = (memberships || []).map(row => row.business_id).filter(Boolean);
-      if (memberships?.length && !businessIds.length) throw new Error("Employee की Company Mapping अधूरी है। Owner से संपर्क करें।");
-      if (businessIds.length) {
-        const { data: businesses, error: businessError } = await client.from("businesses")
-          .select("id,owner_id,business_name,created_at").in("id", businessIds)
-          .order("created_at", { ascending: true });
-        if (businessError) throw businessError;
-        accessibleBusinesses = businesses || [];
-      }
-      if (memberships?.length && !accessibleBusinesses.length) throw new Error("आपकी Assigned Company उपलब्ध नहीं है।");
+      memberBusinesses = data || [];
+    }
+
+    const companiesById = new Map();
+    [...ownedBusinesses, ...memberBusinesses].forEach(company => companiesById.set(company.id, company));
+    accessibleBusinesses = [...companiesById.values()].sort((a, b) =>
+      new Date(a.created_at || 0) - new Date(b.created_at || 0));
+    if (activeMemberships.length && !memberBusinesses.length && !ownedBusinesses.length) {
+      throw new Error("आपकी Assigned Company उपलब्ध नहीं है।");
     }
 
     currentBusinessId = accessibleBusinesses.some(row => row.id === storedBusinessId)
       ? storedBusinessId : (accessibleBusinesses[0]?.id || null);
-    if (currentBusinessId) localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
+    if (currentBusinessId) {
+      localStorage.setItem("lekhanova_active_business_" + currentUser.id, currentBusinessId);
+    }
 
-    if (currentUser.id !== businessOwnerId) {
-      const { data: membership, error: membershipError } = await client.from("business_members")
-        .select("owner_id,role,permissions,is_active").eq("user_id", currentUser.id)
-        .eq("business_id", currentBusinessId).eq("is_active", true).single();
-      if (membershipError) throw membershipError;
+    const selectedCompany = accessibleBusinesses.find(row => row.id === currentBusinessId);
+    if (selectedCompany?.owner_id === currentUser.id) {
+      businessOwnerId = currentUser.id;
+      currentRole = "admin";
+      currentPermissions = {};
+    } else if (currentBusinessId) {
+      const membership = activeMemberships.find(row => row.business_id === currentBusinessId);
+      if (!membership) throw new Error("Selected Company की active membership नहीं मिली। दोबारा Login करें।");
       businessOwnerId = membership.owner_id;
       currentRole = membership.role || "employee";
       currentPermissions = membership.permissions || {};
+    } else {
+      // Preserve first-time owner onboarding when no company exists yet.
+      businessOwnerId = currentUser.id;
+      currentRole = "admin";
+      currentPermissions = {};
     }
 
     $("roleTag").textContent = currentRole === "admin" ? "Admin" : "Employee";
