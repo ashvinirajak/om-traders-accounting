@@ -14,6 +14,9 @@ begin
   select * into v_inv from public.invoices where id=v_tx.invoice_id and owner_id=p_owner_id and status='posted';
   if not found then raise exception 'Linked invoice is not available'; end if;
   if v_inv.party_id is distinct from p_party_id or (v_inv.invoice_type='sale' and p_transaction_type<>'receipt') or (v_inv.invoice_type='purchase' and p_transaction_type<>'payment') then raise exception 'Linked invoice party and transaction type cannot be changed'; end if;
+  if (select coalesce(sum(t.amount),0) from public.transactions t where t.invoice_id=v_tx.invoice_id and t.id<>p_transaction_id)
+      + round(p_amount,2) > coalesce(v_inv.total_amount,0) + 0.01 then
+   raise exception 'Edited payment exceeds the linked invoice balance'; end if;
  end if;
  update public.transactions set party_id=p_party_id,transaction_type=p_transaction_type,transaction_date=p_transaction_date,amount=round(p_amount,2),payment_mode=coalesce(nullif(trim(p_payment_mode),''),'cash'),reference_no=nullif(trim(coalesce(p_reference_no,'')),''),notes=nullif(trim(coalesce(p_notes,'')),'') where id=p_transaction_id and owner_id=p_owner_id;
  select id into v_entry from public.journal_entries where owner_id=p_owner_id and source_type='transaction' and source_id=p_transaction_id for update;
