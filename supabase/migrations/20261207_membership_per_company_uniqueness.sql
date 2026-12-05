@@ -24,8 +24,14 @@ $$;
 alter table public.business_members
   drop constraint if exists business_members_owner_id_user_id_key;
 
--- Enforce uniqueness within each company instead.
-create unique index if not exists business_members_business_user_uidx
+-- Remove the earlier partial index before creating the full constraint-backed index.
+-- The null guard above makes NOT NULL safe and prevents future unscoped memberships.
+drop index if exists public.business_members_business_user_uidx;
+alter table public.business_members
+  alter column business_id set not null;
+
+-- Enforce uniqueness within each company, including all future rows.
+create unique index business_members_business_user_uidx
   on public.business_members (business_id, user_id);
 
 commit;
