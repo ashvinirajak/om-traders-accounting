@@ -1,0 +1,38 @@
+name: Company Scope SQL Guardrails
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "tests/test_company_scope_sql.py"
+      - ".github/workflows/company-scope-sql-validation.yml"
+  push:
+    branches:
+      - main
+      - "feature/**"
+    paths:
+      - "supabase/migrations/**"
+      - "tests/test_company_scope_sql.py"
+      - ".github/workflows/company-scope-sql-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: company-scope-sql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  company-scope-guardrails:
+    name: Company-scoped SQL and permission guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run company-scope migration and RLS checks
+        run: python -m unittest discover -s tests -p "test_company_scope_sql.py" -v
