@@ -369,6 +369,9 @@
   }
   function cancelInvoiceEdit() {
     editingInvoiceId = null;
+    editingPostedInvoiceId = null;
+    $("invoiceType").disabled = false;
+    $("invoiceDate").disabled = false;
     $("invoiceForm").reset();
     $("invoiceDate").value = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     $("invoiceDiscount").value = "0";
@@ -1418,6 +1421,12 @@
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
     setMessage('invoiceMessage',editingInvoiceId?'Draft अपडेट हो रहा है…':'Multi-item Draft सेव हो रहा है…');
     const header={owner_id:businessOwnerId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
+    if(editingPostedInvoiceId){
+      const {data,error}=await client.rpc("update_om_posted_invoice",{p_invoice_id:editingPostedInvoiceId,p_owner_id:businessOwnerId,p_invoice_no:invoiceNo,p_party_id:$("invoiceParty").value,p_invoice_date:$("invoiceDate").value,p_discount:v.discount,p_notes:"Corrected posted invoice",p_lines:v.lines.map(x=>({product_id:x.productId,quantity:x.qty,rate:x.rate,gst_percent:x.gst}))});
+      if(error)return setMessage("invoiceMessage","Posted Invoice Update नहीं हुआ: "+error.message,true);
+      cancelInvoiceEdit(); setMessage("invoiceMessage","Posted Invoice और उससे जुड़े Stock, GST, Ledger तथा COGS अपडेट हो गए।");
+      try{await refreshAfterAccountingMutation();}catch(err){setMessage("invoiceMessage","Invoice Update हुआ, लेकिन कुछ reports refresh नहीं हुईं: "+err.message,true);} return;
+    }
     if(editingInvoiceId){
       const id=editingInvoiceId;
       const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('status','draft').single();
