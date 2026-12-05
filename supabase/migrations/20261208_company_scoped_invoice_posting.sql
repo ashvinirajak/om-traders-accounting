@@ -65,7 +65,7 @@ begin
     raise exception 'Invoice does not belong to the selected company';
   end if;
 
-  if not public.is_business_member(v_invoice.business_id) then
+  if not private.is_business_member(v_invoice.business_id) then
     raise exception 'You are not an active member of this company';
   end if;
 
@@ -74,7 +74,7 @@ begin
   end if;
 
   v_permission := case when v_invoice.invoice_type = 'sale' then 'sales' else 'purchase' end;
-  if not public.has_business_scope_permission(v_invoice.business_id, v_permission) then
+  if not private.has_business_scope_permission(v_invoice.business_id, v_permission) then
     raise exception 'You do not have permission to post this invoice';
   end if;
 
