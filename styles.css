@@ -189,3 +189,26 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 .tally-function-pane kbd{background:#fff;border-color:#bfd2e1}
 @media(max-width:900px){.tally-gateway-body{grid-template-columns:minmax(200px,.9fr) minmax(330px,1.1fr) 115px}.tally-bluebar{grid-template-columns:120px 1fr}.tally-company-pane{padding:28px 12px}}
 @media(max-width:650px){.tally-bluebar{display:flex;flex-direction:column;align-items:stretch}.tally-gateway-body{grid-template-columns:1fr}.tally-company-pane{order:1;border:0;border-bottom:1px solid #d5e2ed;padding:14px}.tally-period{margin-bottom:12px}.tally-company-list{margin-top:12px}.tally-menu-area{order:2;padding:16px 10px}.tally-function-pane{order:3;flex-direction:row;justify-content:flex-end;border:0;border-top:1px solid #d5e2ed}.tally-function-pane>a{flex:0 1 130px}}
+
+
+/* Keep the complete primary navigation in one centered horizontal menu row. */
+.tally-menu{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:nowrap;
+  width:100%;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:thin;
+}
+.tally-menu a{
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+@media(max-width:700px){
+  .tally-menu{
+    justify-content:flex-start;
+    -webkit-overflow-scrolling:touch;
+  }
+}
