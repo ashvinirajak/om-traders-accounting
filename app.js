@@ -258,27 +258,28 @@
       return;
     }
     body.innerHTML = '<tr><td colspan="7">History लोड हो रही है…</td></tr>';
-    let query = client.from("stock_movements")
-      .select("id,product_id,movement_type,quantity,created_at,products(name,unit),invoices(invoice_no,invoice_date,invoice_type,parties(name))")
-      .eq("owner_id", businessOwnerId)
-      .order("created_at", { ascending: false })
-      .limit(250);
     const productId = $("stockHistoryProduct").value;
     const fromDate = $("stockHistoryFrom").value;
     const toDate = $("stockHistoryTo").value;
-    if (productId) query = query.eq("product_id", productId);
-    if (fromDate) query = query.gte("created_at", new Date(fromDate + "T00:00:00").toISOString());
-    if (toDate) {
-      const nextDay = new Date(toDate + "T00:00:00");
-      nextDay.setDate(nextDay.getDate() + 1);
-      query = query.lt("created_at", nextDay.toISOString());
-    }
-    const { data, error } = await query;
-    if (error) {
+    let rows;
+    try {
+      rows = await fetchAllRows(() => {
+        let query = client.from("stock_movements")
+          .select("id,product_id,movement_type,quantity,created_at,products(name,unit),invoices(invoice_no,invoice_date,invoice_type,parties(name))")
+          .eq("owner_id", businessOwnerId).order("created_at", { ascending: false });
+        if (productId) query = query.eq("product_id", productId);
+        if (fromDate) query = query.gte("created_at", new Date(fromDate + "T00:00:00").toISOString());
+        if (toDate) {
+          const nextDay = new Date(toDate + "T00:00:00");
+          nextDay.setDate(nextDay.getDate() + 1);
+          query = query.lt("created_at", nextDay.toISOString());
+        }
+        return query;
+      });
+    } catch (error) {
       body.innerHTML = '<tr><td colspan="7">Stock History लोड नहीं हुई: ' + escapeHtml(error.message) + '</td></tr>';
       return;
     }
-    const rows = data || [];
     body.innerHTML = rows.length ? rows.map(row => {
       const purchase = row.movement_type === "purchase";
       const invoice = row.invoices || {};
@@ -1087,7 +1088,7 @@
         narration:(v.parties?.name || "Party") + " · Existing transaction",
         debit:Number(v.amount || 0), credit:Number(v.amount || 0), status:"posted"
       }))
-    ].sort((a,b) => String(b.date).localeCompare(String(a.date))).slice(0,200);
+    ].sort((a,b) => String(b.date).localeCompare(String(a.date)));
 
     $("accountingVoucherRows").innerHTML = rows.length ? rows.map(v =>
       '<tr><td>' + escapeHtml(v.date) +
