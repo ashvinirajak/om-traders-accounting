@@ -21,7 +21,7 @@ create table public.parties (
   phone text,
   address text,
   gstin text,
-  opening_balance numeric default 0,
+  opening_balance numeric(14,2) default 0,
   created_at timestamptz default now()
 );
 
@@ -32,10 +32,10 @@ create table public.products (
   sku text,
   hsn_code text,
   unit text default 'Pcs',
-  purchase_rate numeric default 0,
-  sale_rate numeric default 0,
-  gst_percent numeric default 0,
-  opening_stock numeric default 0,
+  purchase_rate numeric(14,2) default 0,
+  sale_rate numeric(14,2) default 0,
+  gst_percent numeric(5,2) default 0,
+  opening_stock numeric(14,3) default 0,
   created_at timestamptz default now()
 );
 
@@ -47,10 +47,10 @@ create table public.invoices (
   party_id uuid references public.parties(id),
   invoice_date date not null default current_date,
   due_date date,
-  subtotal numeric default 0,
-  tax_amount numeric default 0,
-  discount numeric default 0,
-  total_amount numeric default 0,
+  subtotal numeric(14,2) default 0,
+  tax_amount numeric(14,2) default 0,
+  discount numeric(14,2) default 0,
+  total_amount numeric(14,2) default 0,
   status text default 'draft' check (status in ('draft','posted','cancelled')),
   notes text,
   created_at timestamptz default now(),
@@ -63,10 +63,10 @@ create table public.invoice_items (
   invoice_id uuid not null references public.invoices(id) on delete cascade,
   product_id uuid references public.products(id),
   description text,
-  quantity numeric not null default 1,
-  rate numeric not null default 0,
-  gst_percent numeric default 0,
-  amount numeric not null default 0
+  quantity numeric(14,3) not null default 1,
+  rate numeric(14,2) not null default 0,
+  gst_percent numeric(5,2) default 0,
+  amount numeric(14,2) not null default 0
 );
 
 create table public.transactions (
@@ -76,7 +76,7 @@ create table public.transactions (
   invoice_id uuid references public.invoices(id),
   transaction_type text not null check (transaction_type in ('receipt','payment')),
   transaction_date date not null default current_date,
-  amount numeric not null check (amount > 0),
+  amount numeric(14,2) not null check (amount > 0),
   payment_mode text default 'cash',
   reference_no text,
   notes text,
@@ -92,8 +92,6 @@ create table public.business_members (
   created_at timestamptz default now(),
   unique(owner_id,user_id)
 );
-
-create index business_members_owner_id_idx on public.business_members(owner_id);
 
 alter table public.businesses enable row level security;
 alter table public.parties enable row level security;
