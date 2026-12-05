@@ -1552,6 +1552,7 @@
     });
     if (updateHash && location.hash !== "#" + id) history.pushState({ omPage: id },"","#"+id);
     $("appView").classList.add("page-mode");
+    $("appView").classList.toggle("gateway-mode", id === "gateway");
     target.scrollTop = 0;
   }
   // Keep browser/Android Back and Forward in sync with Tally-style page navigation.
