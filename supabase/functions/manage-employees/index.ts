@@ -33,16 +33,21 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return Response.json({ error: "Invalid session" }, { status: 401, headers });
     const ownerId = authData.user.id;
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: business, error: businessError } = await admin.from("businesses")
-      .select("owner_id").eq("owner_id", ownerId).maybeSingle();
-    if (businessError) throw businessError;
-    if (!business) return Response.json({ error: "केवल Business Owner यह काम कर सकता है।" }, { status: 403, headers });
-
     const body = await req.json();
     const action = String(body?.action || "");
+    const businessId = String(body?.business_id || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(businessId))
+      return Response.json({ error: "Valid Company चुनें।" }, { status: 400, headers });
+
+    const { data: business, error: businessError } = await admin.from("businesses")
+      .select("id,owner_id").eq("id", businessId).eq("owner_id", ownerId).maybeSingle();
+    if (businessError) throw businessError;
+    if (!business) return Response.json({ error: "यह Company आपके Owner Login से जुड़ी नहीं है।" }, { status: 403, headers });
+
     if (action === "list") {
       const { data, error } = await admin.from("business_members")
-        .select("user_id,email,role,permissions,is_active").eq("owner_id", ownerId).order("email", { ascending: true });
+        .select("user_id,email,role,permissions,is_active").eq("owner_id", ownerId)
+        .eq("business_id", businessId).order("email", { ascending: true });
       if (error) throw error;
       return Response.json({ employees: data || [] }, { headers });
     }
@@ -57,7 +62,8 @@ Deno.serve(async (req: Request) => {
       });
       if (inviteError) throw inviteError;
       const { error: memberError } = await admin.from("business_members").insert({
-        owner_id: ownerId, user_id: invited.user.id, email, role: "employee", permissions, is_active: true,
+        owner_id: ownerId, business_id: businessId, user_id: invited.user.id,
+        email, role: "employee", permissions, is_active: true,
       });
       if (memberError) throw new Error("Invite email भेजा गया, लेकिन membership save नहीं हुई: " + memberError.message);
       return Response.json({ invited: true }, { headers });
@@ -67,11 +73,12 @@ Deno.serve(async (req: Request) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) || userId === ownerId)
         return Response.json({ error: "Invalid employee" }, { status: 400, headers });
       const { data: member, error: lookupError } = await admin.from("business_members")
-        .select("user_id").eq("owner_id", ownerId).eq("user_id", userId).maybeSingle();
+        .select("user_id").eq("owner_id", ownerId).eq("business_id", businessId)
+        .eq("user_id", userId).maybeSingle();
       if (lookupError) throw lookupError;
       if (!member) return Response.json({ error: "Employee नहीं मिला।" }, { status: 404, headers });
       const { error } = await admin.from("business_members").update({ is_active: action === "activate" })
-        .eq("owner_id", ownerId).eq("user_id", userId);
+        .eq("owner_id", ownerId).eq("business_id", businessId).eq("user_id", userId);
       if (error) throw error;
       return Response.json({ updated: true, is_active: action === "activate" }, { headers });
     }

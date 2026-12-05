@@ -1,0 +1,88 @@
+name: Local Supabase Migration Smoke Test
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - ".github/fixtures/**"
+      - ".github/workflows/local-supabase-migration-test.yml"
+  push:
+    branches:
+      - main
+      - "feature/**"
+    paths:
+      - "supabase/migrations/**"
+      - ".github/fixtures/**"
+      - ".github/workflows/local-supabase-migration-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-supabase-migrations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-migration-smoke-test:
+    name: Replay migrations on disposable local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      # This initializes only the local CLI config. No remote project is linked.
+      - name: Initialize local Supabase configuration
+        run: supabase init
+
+      # The original application schema predates the tracked migration chain.
+      # Generate a CLI migration, then move the local-only fixture before the
+      # earliest tracked migration so the disposable DB can replay the chain.
+      # This fixture is never committed under supabase/migrations and cannot be
+      # pushed to the hosted project by a normal migration deployment.
+      - name: Add local-only legacy schema baseline
+        shell: bash
+        run: |
+          supabase migration new local_core_schema
+          generated="$(find supabase/migrations -maxdepth 1 -type f -name '*_local_core_schema.sql' -print -quit)"
+          test -n "$generated"
+          cp .github/fixtures/local-core-schema.sql "$generated"
+          mv "$generated" supabase/migrations/20261129000000_local_core_schema.sql
+
+      # Historical migrations use mixed date-only and timestamp versions.
+      # Normalize every file in this disposable local chain to a unique,
+      # monotonically increasing version, preserving the original filename order.
+      # This changes only the CI workspace; committed migrations stay untouched.
+      - name: Normalize migration versions in local test workspace
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(supabase/migrations/*.sql)
+          temp_dir="$(mktemp -d)"
+          index=0
+          for file in "${files[@]}"; do
+            suffix="${file##*/}"
+            suffix="${suffix#*_}"
+            printf -v version '20261129%06d' "$index"
+            mv "$file" "$temp_dir/${version}_${suffix}"
+            index=$((index + 1))
+          done
+          mv "$temp_dir"/*.sql supabase/migrations/
+          rmdir "$temp_dir"
+
+      - name: Start disposable local Supabase stack
+        run: supabase start
+
+      # Explicit local target prevents this validation from targeting any remote DB.
+      - name: Replay the complete migration chain
+        run: supabase db reset
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

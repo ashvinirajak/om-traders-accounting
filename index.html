@@ -54,7 +54,22 @@
           <aside class="tally-company-pane">
             <div class="tally-period"><span>CURRENT PERIOD</span><strong>1-Apr-2026 to 31-Mar-2027</strong></div>
             <div class="tally-period"><span>BOOKS BEGINNING FROM</span><strong>—</strong></div>
-            <div class="tally-company-list"><div class="tally-list-head"><span>NAME OF COMPANY</span><span>DATE OF LAST ENTRY</span></div><div class="tally-company-row"><strong id="gatewayCompanyLabel">OM TRADERS</strong><span>—</span></div></div>
+            <div class="tally-company-list">
+              <div class="tally-list-head"><span>NAME OF COMPANY</span><span id="companyCountLabel">1 Company</span></div>
+              <div class="tally-company-row"><strong id="gatewayCompanyLabel">OM TRADERS</strong><span>ACTIVE</span></div>
+              <div id="gatewayCompanyRows" class="gateway-company-rows"></div>
+              <button id="createCompanyButton" type="button" class="gateway-create-company" hidden>+ Create Company</button>
+              <div id="companyCreatePanel" class="gateway-create-panel" hidden>
+                <form id="newCompanyForm">
+                  <label for="newCompanyName">Company Name</label><input id="newCompanyName" maxlength="120" required placeholder="जैसे: OM Traders - Branch 2">
+                  <label for="newCompanyPhone">Phone</label><input id="newCompanyPhone" inputmode="tel" placeholder="मोबाइल नंबर">
+                  <label for="newCompanyGstin">GSTIN</label><input id="newCompanyGstin" maxlength="15" placeholder="GSTIN (यदि लागू हो)">
+                  <label for="newCompanyAddress">Address</label><textarea id="newCompanyAddress" rows="2" placeholder="Company address"></textarea>
+                  <button type="submit" class="primary">Save New Company</button>
+                </form>
+                <p id="newCompanyMessage" class="message" role="status"></p>
+              </div>
+            </div>
           </aside>
           <main class="tally-menu-area">
             <div class="tally-menu-card">

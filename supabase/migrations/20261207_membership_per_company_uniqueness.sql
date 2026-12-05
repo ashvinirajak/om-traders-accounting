@@ -24,12 +24,13 @@ $$;
 alter table public.business_members
   drop constraint if exists business_members_owner_id_user_id_key;
 
--- Replace the earlier partial index from 20261206 with a full unique index.
--- The guard above proves every membership has a business_id, so a partial
--- predicate is no longer needed. Drop it explicitly: CREATE INDEX IF NOT EXISTS
--- would otherwise silently keep the partial index with the same name.
+-- Remove the earlier partial index before creating the full constraint-backed index.
+-- The null guard above makes NOT NULL safe and prevents future unscoped memberships.
 drop index if exists public.business_members_business_user_uidx;
+alter table public.business_members
+  alter column business_id set not null;
 
+-- Enforce uniqueness within each company, including all future rows.
 create unique index business_members_business_user_uidx
   on public.business_members (business_id, user_id);
 

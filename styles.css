@@ -189,3 +189,16 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 .tally-function-pane kbd{background:#fff;border-color:#bfd2e1}
 @media(max-width:900px){.tally-gateway-body{grid-template-columns:minmax(200px,.9fr) minmax(330px,1.1fr) 115px}.tally-bluebar{grid-template-columns:120px 1fr}.tally-company-pane{padding:28px 12px}}
 @media(max-width:650px){.tally-bluebar{display:flex;flex-direction:column;align-items:stretch}.tally-gateway-body{grid-template-columns:1fr}.tally-company-pane{order:1;border:0;border-bottom:1px solid #d5e2ed;padding:14px}.tally-period{margin-bottom:12px}.tally-company-list{margin-top:12px}.tally-menu-area{order:2;padding:16px 10px}.tally-function-pane{order:3;flex-direction:row;justify-content:flex-end;border:0;border-top:1px solid #d5e2ed}.tally-function-pane>a{flex:0 1 130px}}
+
+/* Multi-company gateway management */
+.gateway-company-rows{display:grid;gap:6px;padding:8px 10px}
+.gateway-company-item{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--border,#d8dbe4);border-radius:7px;background:rgba(255,255,255,.035)}
+.gateway-company-item.active{border-color:var(--accent,#7557e8);background:rgba(117,87,232,.10)}
+.gateway-company-item strong{font-size:12px}
+.gateway-company-item span{font-size:9px;letter-spacing:.06em;opacity:.7}
+.gateway-create-company{margin:0 10px 10px;padding:8px 12px;border:1px solid var(--accent,#7557e8);border-radius:7px;background:transparent;color:inherit;font-weight:700;cursor:pointer}
+.gateway-create-panel{padding:10px;margin:0 10px 10px;border:1px solid var(--border,#d8dbe4);border-radius:8px}
+.gateway-create-panel form{display:grid;gap:7px}
+.gateway-create-panel label{font-size:11px;font-weight:700}
+.gateway-create-panel input,.gateway-create-panel textarea{width:100%;min-width:0;padding:8px;border:1px solid var(--border,#d8dbe4);border-radius:6px;background:var(--surface,#fff);color:inherit}
+.gateway-create-panel button{margin-top:4px}

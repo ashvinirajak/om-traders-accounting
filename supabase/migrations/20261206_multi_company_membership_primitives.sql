@@ -5,7 +5,8 @@
 
 begin;
 
--- Keep authorization helpers outside PostgREST's exposed public schema.
+-- Authorization helpers live in a non-exposed schema. Authenticated callers
+-- need schema usage to invoke them from RLS policies and trusted RPCs.
 create schema if not exists private;
 revoke all on schema private from public, anon;
 grant usage on schema private to authenticated;
