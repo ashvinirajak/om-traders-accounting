@@ -37,6 +37,7 @@ revoke all on function private.can_manage_business_members(uuid, uuid) from publ
 grant execute on function private.can_manage_business_members(uuid, uuid) to authenticated;
 
 -- Employees may read only the business profile they actively belong to.
+drop policy if exists business_members_business_profile_read on public.businesses;
 -- Owners retain the existing owner-wide SELECT/ALL policy for their companies.
 drop policy if exists businesses_company_member_read on public.businesses;
 create policy businesses_company_member_read on public.businesses
