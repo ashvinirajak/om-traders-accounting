@@ -55,21 +55,26 @@ jobs:
           cp .github/fixtures/local-core-schema.sql "$generated"
           mv "$generated" supabase/migrations/20261129000000_local_core_schema.sql
 
-      # Older checked-in migrations share the date-only version 20261130.
-      # Supabase requires unique versions; normalize only the disposable local copies.
-      - name: Normalize duplicate legacy migration versions locally
+      # Historical migrations use mixed date-only and timestamp versions.
+      # Normalize every file in this disposable local chain to a unique,
+      # monotonically increasing version, preserving the original filename order.
+      # This changes only the CI workspace; committed migrations stay untouched.
+      - name: Normalize migration versions in local test workspace
         shell: bash
         run: |
           shopt -s nullglob
-          files=(supabase/migrations/20261130_*.sql)
-          index=1
+          files=(supabase/migrations/*.sql)
+          temp_dir="$(mktemp -d)"
+          index=0
           for file in "${files[@]}"; do
-            suffix="${file##*_}"
-            suffix="${suffix%.sql}"
-            printf -v version '20261130%06d' "$index"
-            mv "$file" "supabase/migrations/${version}_${suffix}.sql"
+            suffix="${file##*/}"
+            suffix="${suffix#*_}"
+            printf -v version '20261129%06d' "$index"
+            mv "$file" "$temp_dir/${version}_${suffix}"
             index=$((index + 1))
           done
+          mv "$temp_dir"/*.sql supabase/migrations/
+          rmdir "$temp_dir"
 
       - name: Start disposable local Supabase stack
         run: supabase start
