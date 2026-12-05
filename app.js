@@ -1269,7 +1269,7 @@
     await runBusinessBackup();
     for(const table of BACKUP_TABLES){
       const rows=payload.data[table]||[]; if(!rows.length)continue;
-      const {error}=await client.from(table).upsert(rows,{onConflict:table==="businesses"?"owner_id":"id"});
+      const {error}=await client.from(table).upsert(rows,{onConflict:"id"});
       if(error)throw new Error(table+" restore नहीं हुआ: "+error.message);
     }
     await loadWorkspaceData(); setMessage("backupMessage","Restore पूरा हुआ। कृपया Stock और Reports जाँच लें।");
