@@ -827,7 +827,7 @@
   }
   async function loadEmployees() {
     if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) return;
-    const result = await callEmployeeManager({ action: "list" });
+    const result = await callEmployeeManager({ action: "list", business_id: currentBusinessId });
     const rows = result.employees || [];
     $("employeeRows").innerHTML = rows.length ? rows.map(employee => {
       const active = employee.is_active !== false;
@@ -849,7 +849,7 @@
     button.disabled = true;
     setMessage("employeeMessage", "Invitation भेजा जा रहा है…");
     try {
-      await callEmployeeManager({ action: "invite", email, permissions });
+      await callEmployeeManager({ action: "invite", business_id: currentBusinessId, email, permissions });
       $("employeeEmail").value = "";
       EMPLOYEE_PERMISSION_KEYS.forEach(key => { $("employeePermission_" + key).checked = false; });
       setMessage("employeeMessage", "Invitation भेज दिया गया। Employee email से invite स्वीकार करके password सेट करेगा।");
@@ -862,7 +862,7 @@
     if (currentRole !== "admin" || currentUser?.id !== businessOwnerId) return;
     if (!confirm(active ? "इस Employee का access बंद करें?" : "इस Employee का access फिर चालू करें?")) return;
     try {
-      await callEmployeeManager({ action: active ? "deactivate" : "activate", user_id: userId });
+      await callEmployeeManager({ action: active ? "deactivate" : "activate", business_id: currentBusinessId, user_id: userId });
       await loadEmployees();
       setMessage("employeeMessage", active ? "Employee access बंद कर दिया गया।" : "Employee access चालू कर दिया गया।");
     } catch (error) { setMessage("employeeMessage", "कार्य पूरा नहीं हुआ: " + (error.message || error), true); }
