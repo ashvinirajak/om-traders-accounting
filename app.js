@@ -617,7 +617,7 @@
       return;
     }
     setMessage("accountingReportsMessage","Journal Reports लोड हो रहे हैं…");
-    const {data,error}=await client.rpc("get_om_financial_reports");
+    const {data,error}=await client.rpc("get_om_financial_reports", { p_business_id: currentBusinessId });
     if(error) throw error;
     const tb=data?.trial_balance||[], pnl=data?.profit_and_loss||[], bs=data?.balance_sheet||[];
     // Use the exact visible Trial Balance rows for the totals.
@@ -1146,6 +1146,7 @@
       return setMessage("accountingVoucherMessage", "Voucher Post नहीं हुआ: कुल Debit और Credit बराबर होने चाहिए।", true);
     }
     const payload = {
+      p_business_id: currentBusinessId,
       p_owner_id: businessOwnerId,
       p_voucher_no: $("accountingVoucherNo").value.trim(),
       p_voucher_type: $("accountingVoucherType").value,
