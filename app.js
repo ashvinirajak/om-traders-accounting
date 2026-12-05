@@ -181,10 +181,10 @@
     const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const [business, sales, purchases, customers, products] = await Promise.all([
       currentBusinessId ? client.from("businesses").select("business_name,address,phone,gstin").eq("id", currentBusinessId).maybeSingle() : Promise.resolve({data:null,error:null}),
-      hasPermission("sales") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted") : Promise.resolve({data:[],error:null}),
-      hasPermission("purchase") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted") : Promise.resolve({data:[],error:null}),
-      canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
-      canReadProducts ? client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId) : Promise.resolve({data:[],count:0,error:null})
+      hasPermission("sales") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("invoice_type", "sale").eq("status", "posted") : Promise.resolve({data:[],error:null}),
+      hasPermission("purchase") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("invoice_type", "purchase").eq("status", "posted") : Promise.resolve({data:[],error:null}),
+      canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
+      canReadProducts ? client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId) : Promise.resolve({data:[],count:0,error:null})
     ]);
     for (const result of [business, sales, purchases, customers, products]) if (result.error) throw result.error;
     const profile = business.data;
@@ -204,7 +204,7 @@
 
   async function loadParties() {
     const { data, error } = await client.from("parties")
-      .select("id,name,party_type,phone,opening_balance").eq("owner_id", businessOwnerId)
+      .select("id,name,party_type,phone,opening_balance").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
       .order("name", { ascending: true });
     if (error) throw error;
     partiesCache = data || [];
@@ -227,16 +227,16 @@
   async function loadProducts() {
     let result = await client.from("products")
       .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent,reorder_level")
-      .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+      .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).order("name", { ascending: true });
     if (result.error && /current_stock|reorder_level/.test(String(result.error.message || ""))) {
       result = await client.from("products")
         .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
-        .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+        .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).order("name", { ascending: true });
     }
     if (result.error && String(result.error.message || "").includes("current_stock")) {
       result = await client.from("products")
         .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,gst_percent")
-        .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+        .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).order("name", { ascending: true });
     }
     if (result.error) throw result.error;
     productsCache = result.data || [];
@@ -293,7 +293,7 @@
     body.innerHTML = '<tr><td colspan="7">History लोड हो रही है…</td></tr>';
     let query = client.from("stock_movements")
       .select("id,product_id,movement_type,quantity,created_at,products(name,unit),invoices(invoice_no,invoice_date,invoice_type,parties(name))")
-      .eq("owner_id", businessOwnerId)
+      .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
       .order("created_at", { ascending: false })
       .limit(250);
     const productId = $("stockHistoryProduct").value;
@@ -342,7 +342,7 @@
     if (!name) return setMessage("quickPartyMessage", "Party का नाम भरें।", true);
     const type = $("invoiceType").value === "sale" ? "customer" : "supplier";
     setMessage("quickPartyMessage", "Party सेव हो रही है…");
-    const payload = { owner_id: businessOwnerId, name, party_type: type,
+    const payload = { owner_id: businessOwnerId, business_id: currentBusinessId, name, party_type: type,
       phone: $("quickPartyPhone").value.trim() || null,
       gstin: $("quickPartyGstin").value.trim().toUpperCase() || null,
       address: $("quickPartyAddress").value.trim() || null, opening_balance: 0 };
@@ -357,7 +357,7 @@
     setMessage("invoiceMessage", "नया " + (type === "customer" ? "Customer" : "Supplier") + " सेव होकर Invoice में चुन लिया गया।");
   }
   async function editDraftInvoice(id) {
-    const { data: invoice, error } = await client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)").eq("id", id).eq("owner_id", businessOwnerId).eq("status", "draft").single();
+    const { data: invoice, error } = await client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)").eq("id", id).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "draft").single();
     if (error) return setMessage("invoiceMessage", "Draft नहीं खुला: " + error.message, true);
     if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) return alert("इस Invoice को edit करने की अनुमति नहीं है।");
     $("invoiceType").value = invoice.invoice_type;
@@ -398,7 +398,7 @@
   async function loadDraftInvoices() {
     const { data, error } = await client.from("invoices")
       .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name,phone)")
-      .eq("owner_id", businessOwnerId)
+      .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
       .in("status", ["draft","posted"])
       .order("created_at", { ascending: false }).limit(50);
     if (error) throw error;
@@ -433,7 +433,7 @@
     if (!win) { alert("Print window blocked. कृपया इस साइट के लिए pop-ups allow करें।"); return; }
     const { data: inv, error } = await client.from("invoices")
       .select("*,parties(name,address,gstin,phone),invoice_items(quantity,rate,gst_percent,amount,description,products(name,hsn_code,unit))")
-      .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+      .eq("id", id).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "posted").single();
     if (error) { win.close(); alert("Invoice load नहीं हुआ: " + error.message); return; }
     const { data: biz } = await client.from("businesses").select("business_name,address,phone,gstin").eq("id", currentBusinessId).maybeSingle();
     const party = inv.parties || {}, businessName = biz?.business_name || "OM TRADERS";
@@ -512,7 +512,7 @@
     const popup = window.open("about:blank", "_blank");
     const { data: inv, error } = await client.from("invoices")
       .select("invoice_no,invoice_type,invoice_date,total_amount,parties(name,phone)")
-      .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+      .eq("id", id).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "posted").single();
     if (error || !inv || inv.invoice_type !== "sale") {
       if (popup && !popup.closed) popup.close();
       alert("Sales Invoice WhatsApp शेयर नहीं हो पाया: " + (error?.message || "यह Sales Invoice उपलब्ध नहीं है।"));
@@ -535,9 +535,9 @@
   async function sharePaymentReminder(partyId) {
     const popup = window.open("about:blank", "_blank");
     const [partyResult, invoiceResult, transactionResult, businessResult] = await Promise.all([
-      client.from("parties").select("id,name,phone,party_type").eq("id", partyId).eq("owner_id", businessOwnerId).single(),
-      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("party_id", partyId).eq("status", "posted"),
-      client.from("transactions").select("transaction_type,amount").eq("owner_id", businessOwnerId).eq("party_id", partyId),
+      client.from("parties").select("id,name,phone,party_type").eq("id", partyId).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).single(),
+      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("party_id", partyId).eq("status", "posted"),
+      client.from("transactions").select("transaction_type,amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("party_id", partyId),
       client.from("businesses").select("business_name").eq("id", currentBusinessId).single()
     ]);
     const party = partyResult.data;
@@ -572,8 +572,8 @@
   async function loadTransactions() {
     const [tx, inv] = await Promise.all([
       client.from("transactions").select("id,party_id,transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)")
-        .eq("owner_id",businessOwnerId).order("transaction_date",{ascending:false}).limit(100),
-      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id",businessOwnerId).eq("status","posted")
+        .eq("owner_id",businessOwnerId).eq("business_id",currentBusinessId).order("transaction_date",{ascending:false}).limit(100),
+      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id",businessOwnerId).eq("business_id",currentBusinessId).eq("status","posted")
     ]);
     if(tx.error) throw tx.error; if(inv.error) throw inv.error;
     const map=new Map();
@@ -590,8 +590,8 @@
     if(!partyId){$("ledgerRows").innerHTML='<tr><td colspan="6">Ledger देखने के लिए Party चुनें।</td></tr>';$("ledgerOpening").textContent=money(0);$("ledgerClosing").textContent=money(0);return;}
     const party=partiesCache.find(p=>p.id===partyId);
     const [invoices,tx]=await Promise.all([
-      client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,status").eq("owner_id",businessOwnerId).eq("party_id",partyId).eq("status","posted"),
-      client.from("transactions").select("transaction_date,transaction_type,amount,payment_mode,reference_no,notes").eq("owner_id",businessOwnerId).eq("party_id",partyId)
+      client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,status").eq("owner_id",businessOwnerId).eq("business_id",currentBusinessId).eq("party_id",partyId).eq("status","posted"),
+      client.from("transactions").select("transaction_date,transaction_type,amount,payment_mode,reference_no,notes").eq("owner_id",businessOwnerId).eq("business_id",currentBusinessId).eq("party_id",partyId)
     ]);
     if(invoices.error)throw invoices.error;if(tx.error)throw tx.error;
     const opening=Number(party?.opening_balance||0);
@@ -663,8 +663,8 @@
   async function loadFinancialOverview() {
     setMessage("financialReportMessage", "वित्तीय सारांश लोड हो रहा है…");
     const [invoices, transactions] = await Promise.all([
-      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("status", "posted"),
-      client.from("transactions").select("party_id,transaction_type,amount").eq("owner_id", businessOwnerId)
+      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "posted"),
+      client.from("transactions").select("party_id,transaction_type,amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
     ]);
     if (invoices.error) throw invoices.error;
     if (transactions.error) throw transactions.error;
@@ -676,8 +676,8 @@
     let receivable = 0, payable = 0;
     const partyIds = new Set((transactions.data || []).map(x => x.party_id));
     const [parties, allInvoices] = await Promise.all([
-      client.from("parties").select("id,party_type").eq("owner_id", businessOwnerId),
-      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("status", "posted")
+      client.from("parties").select("id,party_type").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId),
+      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "posted")
     ]);
     if (parties.error) throw parties.error;
     if (allInvoices.error) throw allInvoices.error;
@@ -704,8 +704,8 @@
 
   async function loadDayBook() {
     const from = $("reportFrom").value, to = $("reportTo").value;
-    let iq = client.from("invoices").select("invoice_no,invoice_type,invoice_date,total_amount,parties(name)").eq("owner_id", businessOwnerId).eq("status", "posted").order("invoice_date");
-    let tq = client.from("transactions").select("transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)").eq("owner_id", businessOwnerId).order("transaction_date");
+    let iq = client.from("invoices").select("invoice_no,invoice_type,invoice_date,total_amount,parties(name)").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "posted").order("invoice_date");
+    let tq = client.from("transactions").select("transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).order("transaction_date");
     if (from) { iq = iq.gte("invoice_date", from); tq = tq.gte("transaction_date", from); }
     if (to) { iq = iq.lte("invoice_date", to); tq = tq.lte("transaction_date", to); }
     const results = await Promise.all([iq, tq]); if (results[0].error) throw results[0].error; if (results[1].error) throw results[1].error;
@@ -728,7 +728,7 @@
     const from=$("gstReturnFrom").value,to=$("gstReturnTo").value;
     if(!from||!to||from>to) return setMessage("gstReturnMessage","सही From और To तारीख चुनें।",true);
     setMessage("gstReturnMessage","Posted invoices लोड हो रहे हैं…");
-    const results=await Promise.all([client.from("businesses").select("gstin").eq("id",currentBusinessId).single(),client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")]);
+    const results=await Promise.all([client.from("businesses").select("gstin").eq("id",currentBusinessId).single(),client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("business_id",currentBusinessId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")]);
     if(results[0].error) throw results[0].error; if(results[1].error) throw results[1].error;
     const sellerGstin=results[0].data?.gstin||"", rows=(results[1].data||[]).map(inv=>({date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:inv.parties?.gstin||"",taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),type:gstSupplyType(inv.parties?.gstin,sellerGstin),kind:inv.invoice_type}));
     const sales=rows.filter(x=>x.kind==="sale"), purchases=rows.filter(x=>x.kind==="purchase");
@@ -941,7 +941,7 @@
   async function loadAccountingVoucherMasters() {
     const { data, error } = await client.from("accounts")
       .select("id,account_code,account_name,account_type")
-      .eq("owner_id", businessOwnerId)
+      .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
       .order("account_code", { ascending: true });
     if (error) throw error;
     accountingAccountsCache = data || [];
@@ -985,7 +985,7 @@
     }
     setMessage("accountLedgerMessage", "Ledger सेव हो रहा है…");
     const { error } = await client.from("accounts").insert({
-      owner_id: businessOwnerId, account_code: code, account_name: name, account_type: type
+      owner_id: businessOwnerId, business_id: currentBusinessId, account_code: code, account_name: name, account_type: type
     });
     if (error) return setMessage("accountLedgerMessage", "Ledger सेव नहीं हुआ: " + error.message, true);
     $("accountLedgerForm").reset();
@@ -1086,17 +1086,17 @@
     const queries = [
       client.from("accounting_vouchers")
         .select("id,voucher_no,voucher_type,voucher_date,narration,total_debit,total_credit,status,created_at")
-        .eq("owner_id", businessOwnerId)
+        .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
         .order("voucher_date", { ascending: false }).limit(100),
       (canSales || canPurchase)
         ? client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,created_at,parties(name)")
-            .eq("owner_id", businessOwnerId).eq("status", "posted")
+            .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId).eq("status", "posted")
             .in("invoice_type", [ ...(canSales ? ["sale"] : []), ...(canPurchase ? ["purchase"] : []) ])
             .order("invoice_date", { ascending: false }).limit(100)
         : Promise.resolve({data:[],error:null}),
       (canSales || canPurchase)
         ? client.from("transactions").select("id,transaction_type,transaction_date,amount,reference_no,created_at,parties(name)")
-            .eq("owner_id", businessOwnerId)
+            .eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
             .in("transaction_type", [ ...(canSales ? ["receipt"] : []), ...(canPurchase ? ["payment"] : []) ])
             .order("transaction_date", { ascending: false }).limit(100)
         : Promise.resolve({data:[],error:null})
@@ -1146,7 +1146,7 @@
       return setMessage("accountingVoucherMessage", "Voucher Post नहीं हुआ: कुल Debit और Credit बराबर होने चाहिए।", true);
     }
     const payload = {
-      p_owner_id: businessOwnerId,
+      p_owner_id: businessOwnerId, business_id: currentBusinessId,
       p_voucher_no: $("accountingVoucherNo").value.trim(),
       p_voucher_type: $("accountingVoucherType").value,
       p_voucher_date: $("accountingVoucherDate").value,
@@ -1214,7 +1214,7 @@
   async function collectBusinessBackup() {
     const data = {};
     for (const table of BACKUP_TABLES) {
-      const { data: rows, error } = await client.from(table).select("*").eq("owner_id", businessOwnerId);
+      const { data: rows, error } = await client.from(table).select("*").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId);
       if (error) throw new Error(table + ": " + error.message);
       data[table] = rows || [];
     }
@@ -1363,7 +1363,7 @@
     });
     if (error) return setMessage("newCompanyMessage", error.message, true);
     const { data, error: listError } = await client.from("businesses")
-      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId)
+      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
       .order("created_at", { ascending: true });
     if (listError) return setMessage("newCompanyMessage", "Company बन गई, लेकिन सूची Refresh नहीं हुई: " + listError.message, true);
     accessibleBusinesses = data || [];
@@ -1398,7 +1398,7 @@
       if (error) return setMessage("businessMessage", error.message, true);
     }
     const { data: refreshed, error: refreshError } = await client.from("businesses")
-      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId)
+      .select("id,owner_id,business_name,created_at").eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId)
       .order("created_at", { ascending: true });
     if (refreshError) return setMessage("businessMessage", refreshError.message, true);
     accessibleBusinesses = refreshed || [];
@@ -1412,7 +1412,7 @@
     if (!currentUser) return;
     if (!hasPermission("parties")) return setMessage("partyMessage", "आपको Party जोड़ने की अनुमति नहीं है।", true);
     setMessage("partyMessage", "Saving…");
-    const payload = { owner_id: businessOwnerId, name: $("partyName").value.trim(),
+    const payload = { owner_id: businessOwnerId, business_id: currentBusinessId, name: $("partyName").value.trim(),
       party_type: $("partyType").value, phone: $("partyPhone").value.trim() || null,
       gstin: $("partyGstin").value.trim().toUpperCase() || null,
       address: $("partyAddress").value.trim() || null, opening_balance: Number($("partyOpening").value || 0) };
@@ -1428,7 +1428,7 @@
     if (!currentUser) return;
     if (!hasPermission("stock")) return setMessage("productMessage", "आपको Product जोड़ने की अनुमति नहीं है।", true);
     setMessage("productMessage", "Saving…");
-    const payload = { owner_id: businessOwnerId, name: $("productName").value.trim(),
+    const payload = { owner_id: businessOwnerId, business_id: currentBusinessId, name: $("productName").value.trim(),
       sku: $("productSku").value.trim() || null, unit: $("productUnit").value.trim() || "Pcs",
       hsn_code: $("productHsn").value.trim() || null, gst_percent: Number($("productGst").value || 0),
       purchase_rate: Number($("productPurchase").value || 0), sale_rate: Number($("productSale").value || 0),
@@ -1459,7 +1459,7 @@
     if(!invoiceNo||!$('invoiceParty').value||!v.lines.length||v.lines.some(x=>!x.productId||x.qty<=0||x.rate<0||x.gst<0||x.gst>100)||v.discount<0||v.discount>v.subtotal)
       return setMessage('invoiceMessage','कृपया Invoice, Party और हर Product की सही जानकारी भरें। Discount कुल राशि से अधिक नहीं हो सकता।',true);
     setMessage('invoiceMessage',editingInvoiceId?'Draft अपडेट हो रहा है…':'Multi-item Draft सेव हो रहा है…');
-    const header={owner_id:businessOwnerId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
+    const header={owner_id:businessOwnerId,business_id:currentBusinessId,invoice_no:invoiceNo,invoice_type:$('invoiceType').value,party_id:$('invoiceParty').value,invoice_date:$('invoiceDate').value,subtotal:v.subtotal,tax_amount:v.tax,discount:v.discount,total_amount:v.total,status:'draft',notes:'Multi-item draft entry'};
     if(editingInvoiceId){
       const id=editingInvoiceId;
       const {data:old,error:oldError}=await client.from('invoices').select('invoice_no,invoice_type,party_id,invoice_date,subtotal,tax_amount,discount,total_amount,notes,invoice_items(product_id,description,quantity,rate,gst_percent,amount)').eq('id',id).eq('owner_id',businessOwnerId).eq('status','draft').single();
@@ -1468,10 +1468,10 @@
       if(updateError)return setMessage('invoiceMessage',updateError.message,true);
       const {error:deleteError}=await client.from('invoice_items').delete().eq('invoice_id',id).eq('owner_id',businessOwnerId);
       if(deleteError){await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','पुराने items नहीं हटे; पुराना Draft सुरक्षित रखा गया। '+deleteError.message,true);}
-      const newItems=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
+      const newItems=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,business_id:currentBusinessId,invoice_id:id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
       const {error:itemError}=await client.from('invoice_items').insert(newItems);
       if(itemError){
-        const restore=(old.invoice_items||[]).map(x=>({...x,owner_id:businessOwnerId,invoice_id:id}));
+        const restore=(old.invoice_items||[]).map(x=>({...x,owner_id:businessOwnerId,business_id:currentBusinessId,invoice_id:id}));
         const restored=await client.from('invoice_items').insert(restore);
         await client.from('invoices').update({invoice_no:old.invoice_no,invoice_type:old.invoice_type,party_id:old.party_id,invoice_date:old.invoice_date,subtotal:old.subtotal,tax_amount:old.tax_amount,discount:old.discount,total_amount:old.total_amount,notes:old.notes}).eq('id',id).eq('owner_id',businessOwnerId);
         return setMessage('invoiceMessage',restored.error?'Update विफल और पुराने items restore नहीं हुए: '+restored.error.message:'Update विफल; पुराना Draft restore कर दिया गया। '+itemError.message,true);
@@ -1479,7 +1479,7 @@
     } else {
       const {data:saved,error}=await client.from('invoices').insert(header).select('id').single();
       if(error)return setMessage('invoiceMessage',error.message,true);
-      const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
+      const items=v.lines.map(x=>{const p=productsCache.find(z=>z.id===x.productId);return {owner_id:businessOwnerId,business_id:currentBusinessId,invoice_id:saved.id,product_id:p.id,description:p.name,quantity:x.qty,rate:x.rate,gst_percent:x.gst,amount:Math.round(x.qty*x.rate*100)/100};});
       const {error:itemError}=await client.from('invoice_items').insert(items);
       if(itemError){await client.from('invoices').delete().eq('id',saved.id).eq('owner_id',businessOwnerId);return setMessage('invoiceMessage','Invoice items सेव नहीं हुए; Draft हटाने का प्रयास किया गया। '+itemError.message,true);}
     }
@@ -1504,7 +1504,7 @@
   });
 
   $("transactionType").addEventListener("change",()=>{const t=$("transactionType").value;const ps=partiesCache.filter(p=>t==="receipt"?["customer","both"].includes(p.party_type):["supplier","both"].includes(p.party_type));$("transactionParty").innerHTML='<option value="">Party चुनें</option>'+ps.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");});
-  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
+  $("transactionForm").addEventListener("submit",async e=>{e.preventDefault();if(!hasPermission($("transactionType").value === "receipt" ? "sales" : "purchase"))return setMessage("transactionMessage","इस लेन-देन की अनुमति नहीं है।",true);const amount=Number($("transactionAmount").value||0),party=$("transactionParty").value;if(!party||amount<=0)return setMessage("transactionMessage","Party चुनें और राशि 0 से अधिक रखें।",true);const payload={owner_id:businessOwnerId,business_id:currentBusinessId,party_id:party,transaction_type:$("transactionType").value,transaction_date:$("transactionDate").value,amount,payment_mode:$("paymentMode").value,reference_no:$("transactionReference").value.trim()||null,notes:$("transactionNotes").value.trim()||null};setMessage("transactionMessage","सेव हो रहा है…");const {error}=await client.from("transactions").insert(payload);if(error)return setMessage("transactionMessage",error.message,true);$("transactionForm").reset();$("transactionDate").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$("transactionType").dispatchEvent(new Event("change"));setMessage("transactionMessage","Payment / Receipt सेव हो गया।");try{await refreshAfterAccountingMutation();}catch(refreshError){setMessage("transactionMessage","Payment / Receipt सेव हो गया, लेकिन कुछ रिपोर्ट Refresh नहीं हुईं: "+(refreshError.message||"कृपया Refresh करें।"),true);}});
 
   $("accountLedgerForm").addEventListener("submit", saveAccountingLedger);
   $("accountLedgerSearch")?.addEventListener("input", renderAccountingLedgers);
@@ -1542,7 +1542,7 @@
     if (!button) return;
     if (!hasPermission("parties")) return setMessage("partyListMessage", "आपको Party हटाने की अनुमति नहीं है।", true);
     if (!confirm("इस Party को हटाएँ?")) return;
-    const { error } = await client.from("parties").delete().eq("id", button.dataset.deleteParty).eq("owner_id", businessOwnerId);
+    const { error } = await client.from("parties").delete().eq("id", button.dataset.deleteParty).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId);
     if (error) return setMessage("partyListMessage", error.message, true);
     try { await refreshMasters(); } catch (e) { setMessage("partyListMessage", e.message, true); }
   });
@@ -1551,7 +1551,7 @@
     if (!button) return;
     if (!hasPermission("stock")) return setMessage("productMessage", "आपको Product हटाने की अनुमति नहीं है।", true);
     if (!confirm("इस Product को हटाएँ?")) return;
-    const { error } = await client.from("products").delete().eq("id", button.dataset.deleteProduct).eq("owner_id", businessOwnerId);
+    const { error } = await client.from("products").delete().eq("id", button.dataset.deleteProduct).eq("owner_id", businessOwnerId).eq("business_id", currentBusinessId);
     if (error) return setMessage("productMessage", error.message, true);
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
