@@ -177,7 +177,6 @@
     const data = await fetchAllRows(() => client.from("parties")
       .select("id,name,party_type,phone,gstin,address,opening_balance").eq("owner_id", businessOwnerId)
       .order("name", { ascending: true }));
-    if (error) throw error;
     partiesCache = data || [];
     renderParties();
     const selectedLedger = $("ledgerParty").value;
@@ -196,21 +195,18 @@
     $("partyListMessage").textContent = `${partiesCache.length} parties saved`;
   }
   async function loadProducts() {
-    let result = {data: await fetchAllRows(() => client.from("products")
-      .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent,reorder_level,hsn_code")
-      .eq("owner_id", businessOwnerId).order("name", { ascending: true })), error:null};
-    if (result.error && /current_stock|reorder_level/.test(String(result.error.message || ""))) {
-      result = await client.from("products")
+    let productRows;
+    try {
+      productRows = await fetchAllRows(() => client.from("products")
+        .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent,reorder_level,hsn_code")
+        .eq("owner_id", businessOwnerId).order("name", { ascending: true }));
+    } catch (error) {
+      if (!/current_stock|reorder_level|hsn_code/.test(String(error?.message || ""))) throw error;
+      productRows = await fetchAllRows(() => client.from("products")
         .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,current_stock,gst_percent")
-        .eq("owner_id", businessOwnerId).order("name", { ascending: true });
+        .eq("owner_id", businessOwnerId).order("name", { ascending: true }));
     }
-    if (result.error && String(result.error.message || "").includes("current_stock")) {
-      result = await client.from("products")
-        .select("id,name,sku,unit,purchase_rate,sale_rate,opening_stock,gst_percent")
-        .eq("owner_id", businessOwnerId).order("name", { ascending: true });
-    }
-    if (result.error) throw result.error;
-    productsCache = result.data || [];
+    productsCache = productRows || [];
     renderProducts();
     const historyProduct = $("stockHistoryProduct");
     if (historyProduct) {
