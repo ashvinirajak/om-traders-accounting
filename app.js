@@ -391,7 +391,7 @@
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
       <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
-      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
   }
   async function postInvoice(id, button) {
     const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
@@ -1456,6 +1456,8 @@
   });
   $("invoiceEditCancel").addEventListener("click", cancelInvoiceEdit);
   $("invoiceRows").addEventListener("click", async event => {
+    const postedEditButton = event.target.closest("[data-edit-posted-invoice]");
+    if (postedEditButton) { await editPostedInvoice(postedEditButton.dataset.editPostedInvoice); return; }
     const editButton = event.target.closest("[data-edit-invoice]");
     if (editButton) { await editDraftInvoice(editButton.dataset.editInvoice); return; }
     const postButton = event.target.closest("[data-post-invoice]");
