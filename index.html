@@ -218,7 +218,7 @@
           <button class="primary" type="submit">+ Save Payment / Receipt</button><p id="transactionMessage" class="message" role="status"></p>
         </form></article>
         <article class="panel"><h3>Party Outstanding Summary</h3><div class="table-wrap"><table><thead><tr><th>Party</th><th>Customer से लेना ₹</th><th>Supplier को देना ₹</th><th>Net ₹</th><th>Action</th></tr></thead><tbody id="outstandingRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div><p class="hint">यह सारांश Posted invoices और दर्ज Receipt/Payment पर आधारित है। Opening balance शामिल नहीं है।</p></article>
-        <article class="panel"><h3>Payment / Receipt History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Amount ₹</th><th>Mode</th><th>Reference</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></article>
+        <article class="panel"><h3>Payment / Receipt History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Amount ₹</th><th>Mode</th><th>Reference</th><th>Action</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></article>
       </section>
 
 
@@ -328,7 +328,7 @@
         </article>
         <article class="panel">
           <div class="panel-heading"><h3>Voucher Register</h3><button id="refreshAccountingVouchers" class="secondary" type="button">Refresh</button></div><p class="hint">इस Register में नए Journal/Contra/Payment/Receipt vouchers के साथ पुराने posted Sales/Purchase invoices और Receipt/Payment transactions भी दिखेंगे। पुराने records के Debit/Credit कॉलम में केवल document amount का सार दिखता है; उनका पूरा ledger impact Trial Balance में है। पुराने records दोबारा post नहीं किए जाते।</p>
-          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Narration</th><th>Debit ₹</th><th>Credit ₹</th><th>Status</th></tr></thead><tbody id="accountingVoucherRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Narration</th><th>Debit ₹</th><th>Credit ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="accountingVoucherRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
         </article>
       </section>
       <section class="workspace" id="gstTools">
