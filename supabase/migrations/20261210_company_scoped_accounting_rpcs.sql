@@ -148,7 +148,8 @@ begin
   )
   select coalesce(sum(
     case
-      when a.account_type in ('income', 'expense') then l.credit - l.debit
+      when a.account_type = 'income' then l.credit - l.debit
+      when a.account_type = 'expense' then l.debit - l.credit
       else 0
     end
   ), 0)
@@ -295,7 +296,7 @@ begin
     raise exception 'Selected company does not match the supplied business owner';
   end if;
 
-  if p_voucher_type not in ('journal','contra','payment','receipt') then
+  if p_voucher_type is null or p_voucher_type not in ('journal','contra','payment','receipt') then
     raise exception 'Invalid voucher type';
   end if;
   if p_voucher_no is null or length(trim(p_voucher_no)) = 0 or length(trim(p_voucher_no)) > 50 then
