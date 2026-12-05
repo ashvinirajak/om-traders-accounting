@@ -34,6 +34,10 @@ $$;
 alter table public.business_members
   drop constraint if exists business_members_owner_id_user_id_key;
 
+-- Every membership must belong to exactly one company after this migration.
+alter table public.business_members
+  alter column business_id set not null;
+
 -- Replace the earlier partial index from 20261206 with a full unique index.
 -- The guard above proves every membership has a business_id, so a partial
 -- predicate is no longer needed. Drop it explicitly: CREATE INDEX IF NOT EXISTS
