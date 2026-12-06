@@ -1206,15 +1206,16 @@
   }
 
 
-  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines","accounting_vouchers","accounting_voucher_lines"];
+  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines","accounting_vouchers","accounting_voucher_lines","invoice_edit_audit"];
   const BACKUP_BUCKET = "om-traders-backups";
   const backupDateStamp = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
   async function collectBusinessBackup() {
     const data = {};
     for (const table of BACKUP_TABLES) {
-      const { data: rows, error } = await client.from(table).select("*").eq("owner_id", businessOwnerId);
-      if (error) throw new Error(table + ": " + error.message);
-      data[table] = rows || [];
+      const orderColumn = table === "businesses" ? "owner_id" : "id";
+      const rows = await fetchAllRows(() => client.from(table)
+        .select("*").eq("owner_id", businessOwnerId).order(orderColumn, { ascending: true }));
+      data[table] = rows;
     }
     return { format:"om-traders-backup", version:1, ownerId:businessOwnerId, createdAt:new Date().toISOString(), data };
   }
