@@ -1434,6 +1434,15 @@
     const { error } = await client.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
     if (error) setMessage("loginMessage", error.message, true);
   });
+  $("appRefreshButton").addEventListener("click", () => {
+    const button = $("appRefreshButton");
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = "↻ Refreshing…";
+    button.setAttribute("aria-busy", "true");
+    window.location.reload();
+  });
+
   $("logoutButton").addEventListener("click", async () => { if (client) await client.auth.signOut(); });
   $("gatewayQuitButton")?.addEventListener("click", () => $("logoutButton").click());
 
