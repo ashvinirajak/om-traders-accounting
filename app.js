@@ -384,14 +384,20 @@
   }
   async function loadDraftInvoices() {
     const data = await fetchAllRows(() => client.from("invoices")
-      .select("id,invoice_no,invoice_type,invoice_date,total_amount,status,parties(name,phone)")
+      .select("id,invoice_no,invoice_type,invoice_date,subtotal,tax_amount,total_amount,status,parties(name,phone)")
       .eq("owner_id", businessOwnerId).in("status", ["draft","posted"])
-      .order("created_at", { ascending: false }));
-    $("invoiceRows").innerHTML = data?.length ? data.map(row => `<tr>
-      <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
-      <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
-      <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
-      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action danger" data-delete-draft-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Delete</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+      .order("invoice_date", { ascending: false }));
+    const renderRegister = (rows, type) => rows.length ? rows.map(row => {
+      const permission = type === "sale" ? "sales" : "purchase";
+      const actions = row.status === "draft"
+        ? (hasPermission(permission)
+          ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action danger" data-delete-draft-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Delete</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>`
+          : "अनुमति नहीं")
+        : `${hasPermission(permission) ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`;
+      return `<tr><td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td><td>${money(row.subtotal)}</td><td>${money(row.tax_amount)}</td><td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td><td>${actions}</td></tr>`;
+    }).join("") : '<tr><td colspan="8">अभी कोई रिकॉर्ड नहीं है।</td></tr>';
+    $("salesRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "sale"), "sale");
+    $("purchaseRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "purchase"), "purchase");
   }
   async function postInvoice(id, button) {
     const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
