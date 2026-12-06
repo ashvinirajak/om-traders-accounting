@@ -844,7 +844,7 @@
   let gstReturnData = null;
   function gstSupplyType(buyerGstin, sellerGstin) {
     const buyerState=String(buyerGstin||"").trim().slice(0,2), sellerState=String(sellerGstin||"").trim().slice(0,2);
-    if(!/^\\d{2}$/.test(buyerState)||!/^\\d{2}$/.test(sellerState)) return "Unverified";
+    if(!/^\d{2}$/.test(buyerState)||!/^\d{2}$/.test(sellerState)) return "Unverified";
     return buyerState===sellerState ? "Intra-state" : "Inter-state";
   }
   async function buildGstReturnSummary() {
@@ -857,22 +857,52 @@
       fetchAllRows(() => client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date"))
     ]);
     if(businessResult.error) throw businessResult.error;
-    const sellerGstin=businessResult.data?.gstin||"", rows=(invoices||[]).map(inv=>({date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:inv.parties?.gstin||"",taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),type:gstSupplyType(inv.parties?.gstin,sellerGstin),kind:inv.invoice_type}));
+    const sellerGstin=String(businessResult.data?.gstin||"").trim();
+    const rows=(invoices||[]).map(inv=>{
+      const partyGstin=String(inv.parties?.gstin||"").trim();
+      return {date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:partyGstin,
+        taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),
+        type:gstSupplyType(partyGstin,sellerGstin),partyRegistration:partyGstin?"Registered":"Unregistered",kind:inv.invoice_type};
+    });
     const sales=rows.filter(x=>x.kind==="sale"), purchases=rows.filter(x=>x.kind==="purchase");
-    const totals=list=>list.reduce((a,x)=>{a.taxable+=x.taxable;a.tax+=x.tax;if(x.type==="Inter-state")a.igst+=x.tax;else if(x.type==="Intra-state"){const half=Number((x.tax/2).toFixed(2));a.cgst+=half;a.sgst+=Number((x.tax-half).toFixed(2));}else a.unknown+=x.tax;return a;},{taxable:0,tax:0,igst:0,cgst:0,sgst:0,unknown:0});
-    const st=totals(sales),pt=totals(purchases);gstReturnData={from,to,sellerGstin,sales,purchases,salesTotals:st,purchaseTotals:pt};
-    $("gstr1Taxable").textContent=money(st.taxable);$("gstr1Tax").textContent=money(st.tax);$("gstr1Count").textContent=sales.length;$("gstr1Unknown").textContent=sales.filter(x=>x.type==="Unverified").length;
-    $("gstr1Rows").innerHTML=sales.length?sales.map(x=>"<tr><td>"+escapeHtml(x.date)+"</td><td>"+escapeHtml(x.invoice)+"</td><td>"+escapeHtml(x.party)+"</td><td>"+escapeHtml(x.gstin||"—")+"</td><td>"+money(x.taxable)+"</td><td>"+money(x.tax)+"</td><td>"+escapeHtml(x.type)+"</td></tr>").join(""):'<tr><td colspan="7">इस अवधि में Posted Sales Invoice नहीं है।</td></tr>';
-    $("gstr3bOutward").textContent=money(st.taxable);$("gstr3bOutput").textContent=money(st.tax);$("gstr3bItc").textContent=money(pt.tax);$("gstr3bNet").textContent=money(st.tax-pt.tax);
-    $("gstr3bRows").innerHTML=[["Outward taxable supplies",st],["Purchase GST (ITC candidate)",pt]].map(([label,x])=>"<tr><td>"+label+"</td><td>"+money(x.taxable)+"</td><td>"+money(x.igst)+"</td><td>"+money(x.cgst)+"</td><td>"+money(x.sgst)+"</td><td>"+money(x.unknown)+"</td></tr>").join("");
-    setMessage("gstReturnMessage","Summary तैयार: "+sales.length+" Sales और "+purchases.length+" Purchase invoices। "+(st.unknown+pt.unknown?"कुछ GST classification unverified है।":"ITC/Portal reconciliation अभी बाकी है।"));
+    const totals=list=>list.reduce((a,x)=>{
+      a.taxable+=x.taxable;a.tax+=x.tax;
+      if(x.type==="Inter-state")a.igst+=x.tax;
+      else if(x.type==="Intra-state"){const half=Number((x.tax/2).toFixed(2));a.cgst+=half;a.sgst+=Number((x.tax-half).toFixed(2));}
+      else a.unknown+=x.tax;
+      return a;
+    },{taxable:0,tax:0,igst:0,cgst:0,sgst:0,unknown:0});
+    const st=totals(sales),pt=totals(purchases);
+    const b2cSales=sales.filter(x=>x.partyRegistration==="Unregistered");
+    const unregisteredPurchases=purchases.filter(x=>x.partyRegistration==="Unregistered");
+    const unregisteredPurchaseTax=unregisteredPurchases.reduce((sum,x)=>sum+x.tax,0);
+    // An unregistered supplier's GST is not treated as eligible ITC. RCM, if applicable,
+    // must be reviewed separately and cannot be inferred from the invoice alone.
+    const registeredPurchaseTax=purchases.filter(x=>x.partyRegistration==="Registered").reduce((sum,x)=>sum+x.tax,0);
+    gstReturnData={from,to,sellerGstin,sales,purchases,salesTotals:st,purchaseTotals:pt,b2cSales,unregisteredPurchases,unregisteredPurchaseTax,registeredPurchaseTax};
+    $("gstr1Taxable").textContent=money(st.taxable);$("gstr1Tax").textContent=money(st.tax);$("gstr1Count").textContent=sales.length;
+    $("gstr1Unknown").textContent=sales.filter(x=>x.type==="Unverified").length;
+    $("gstr1Rows").innerHTML=sales.length?sales.map(x=>"<tr><td>"+escapeHtml(x.date)+"</td><td>"+escapeHtml(x.invoice)+"</td><td>"+escapeHtml(x.party)+"</td><td>"+escapeHtml(x.gstin||"—")+"</td><td>"+money(x.taxable)+"</td><td>"+money(x.tax)+"</td><td>"+escapeHtml(x.partyRegistration==="Unregistered"?"B2C • Unregistered":x.type)+"</td></tr>").join(""):'<tr><td colspan="7">इस अवधि में Posted Sales Invoice नहीं है।</td></tr>';
+    $("gstr3bOutward").textContent=money(st.taxable);$("gstr3bOutput").textContent=money(st.tax);
+    $("gstr3bItc").textContent=money(0);$("gstr3bNet").textContent=money(st.tax);
+    $("gstr3bRows").innerHTML=[
+      ["Outward supplies (output tax)",st.taxable,st.igst,st.cgst,st.sgst,st.unknown],
+      ["Registered purchase GST — ITC review only",purchases.filter(x=>x.partyRegistration==="Registered").reduce((v,x)=>v+x.taxable,0),0,0,0,registeredPurchaseTax],
+      ["Unregistered purchase — ITC not claimed; RCM review",unregisteredPurchases.reduce((v,x)=>v+x.taxable,0),0,0,0,unregisteredPurchaseTax]
+    ].map(r=>"<tr><td>"+r[0]+"</td><td>"+money(r[1])+"</td><td>"+money(r[2])+"</td><td>"+money(r[3])+"</td><td>"+money(r[4])+"</td><td>"+money(r[5])+"</td></tr>").join("");
+    const notices=[];
+    if(!sellerGstin)notices.push("Business GSTIN दर्ज नहीं है—यह return filing-ready नहीं है");
+    if(st.unknown)notices.push("Output tax का IGST/CGST/SGST split GSTIN/Place of Supply से सत्यापित नहीं हुआ");
+    if(unregisteredPurchases.length)notices.push(unregisteredPurchases.length+" Unregistered Purchase पर ITC शून्य रखा; RCM applicability अलग जाँचें");
+    if(registeredPurchaseTax)notices.push("Registered supplier purchase का ITC भी GSTR-2B व पात्रता जाँच के बाद ही");
+    setMessage("gstReturnMessage","Summary तैयार: "+sales.length+" Sales ("+b2cSales.length+" Unregistered/B2C) और "+purchases.length+" Purchase ("+unregisteredPurchases.length+" Unregistered)। "+notices.join("। "));
   }
   function downloadGstCsv(filename, matrix) {
     const csv=matrix.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
     const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=filename;link.click();URL.revokeObjectURL(url);
   }
-  function exportGstr1Csv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);downloadGstCsv("OMT-GSTR1-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Seller GSTIN","Invoice Date","Invoice No","Customer","Customer GSTIN","Taxable Value","GST Amount","Supply Type"],...gstReturnData.sales.map(x=>[gstReturnData.from,gstReturnData.to,gstReturnData.sellerGstin,x.date,x.invoice,x.party,x.gstin,x.taxable,x.tax,x.type])]);}
-  function exportGstr3bCsv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);const s=gstReturnData.salesTotals,p=gstReturnData.purchaseTotals;downloadGstCsv("OMT-GSTR3B-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Section","Taxable Value","IGST","CGST","SGST","Unverified GST"],[gstReturnData.from,gstReturnData.to,"Outward supplies",s.taxable,s.igst,s.cgst,s.sgst,s.unknown],[gstReturnData.from,gstReturnData.to,"Purchase ITC candidate - verify with GSTR-2B",p.taxable,p.igst,p.cgst,p.sgst,p.unknown]]);}
+  function exportGstr1Csv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);downloadGstCsv("OMT-GSTR1-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Seller GSTIN","Invoice Date","Invoice No","Customer","Customer GSTIN","Taxable Value","GST Amount","Supply Type"],...gstReturnData.sales.map(x=>[gstReturnData.from,gstReturnData.to,gstReturnData.sellerGstin,x.date,x.invoice,x.party,x.gstin,x.taxable,x.tax,x.partyRegistration==="Unregistered"?"B2C - Unregistered":x.type])]);}
+  function exportGstr3bCsv(){if(!gstReturnData)return setMessage("gstReturnMessage","पहले Return Summary बनाएं।",true);const s=gstReturnData.salesTotals;downloadGstCsv("OMT-GSTR3B-"+gstReturnData.from+"-"+gstReturnData.to+".csv",[["Period From","Period To","Section","Taxable Value","IGST","CGST","SGST","Unverified GST","ITC Treatment"],[gstReturnData.from,gstReturnData.to,"Outward supplies",s.taxable,s.igst,s.cgst,s.sgst,s.unknown,"Output tax"],[gstReturnData.from,gstReturnData.to,"Unregistered purchase",gstReturnData.unregisteredPurchases.reduce((v,x)=>v+x.taxable,0),"","","",gstReturnData.unregisteredPurchaseTax,"ITC not claimed; review RCM"],[gstReturnData.from,gstReturnData.to,"Registered purchase - verify GSTR-2B",gstReturnData.purchases.filter(x=>x.partyRegistration==="Registered").reduce((v,x)=>v+x.taxable,0),"","","",gstReturnData.registeredPurchaseTax,"Not auto-claimed"]]);}
 
   let gstr2bRows = [];
   function normalizeInvoiceKey(value){return String(value||"").trim().toUpperCase().replace(/[\s\-\/]/g,"");}
