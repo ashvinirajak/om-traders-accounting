@@ -523,7 +523,7 @@
     if (!win) { alert("Print window blocked. कृपया इस साइट के लिए pop-ups allow करें।"); return; }
     const { data: inv, error } = await client.from("invoices")
       .select("*,parties(name,address,gstin,phone),invoice_items(quantity,rate,gst_percent,amount,description,products(name,hsn_code,unit))")
-      .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+      .eq("id", id).eq("owner_id", businessOwnerId).single();
     if (error) { win.close(); alert("Invoice load नहीं हुआ: " + error.message); return; }
     const { data: biz } = await client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", businessOwnerId).maybeSingle();
     const party = inv.parties || {}, businessName = biz?.business_name || "OM TRADERS";
