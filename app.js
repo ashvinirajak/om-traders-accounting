@@ -338,7 +338,7 @@
       if (!client || !businessOwnerId) throw new Error("Login session या Business उपलब्ध नहीं है। Logout करके दोबारा Login करें।");
       const { data: invoice, error } = await client.from("invoices")
         .select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)")
-        .eq("id", id).eq("owner_id", businessOwnerId).single();
+        .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
       if (error) throw error;
       if (!invoice) throw new Error("यह Posted Bill नहीं मिला।");
       if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) throw new Error("इस Invoice को edit करने की अनुमति नहीं है।");
