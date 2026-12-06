@@ -170,6 +170,19 @@
           <div class="panel-heading"><h3>⚠️ Reorder / Low Stock Items</h3><span class="muted">Alert level product-wise</span></div>
           <div class="table-wrap"><table><thead><tr><th>Product</th><th>Available</th><th>Alert At</th><th>Status</th></tr></thead><tbody id="lowStockRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
         </article>
+        <article class="panel stock-adjustment-panel" id="stockAdjustmentPanel">
+          <div class="panel-heading"><div><h3>⚖️ Stock Adjustment</h3><p class="hint">Physical counting या correction के लिए audited entry</p></div></div>
+          <form id="stockAdjustmentForm" class="entry-form">
+            <div class="form-row"><div><label for="stockAdjustmentProduct">Product *</label><select id="stockAdjustmentProduct" required><option value="">Product चुनें</option></select></div>
+              <div><label for="stockAdjustmentType">Adjustment *</label><select id="stockAdjustmentType" required><option value="increase">Stock बढ़ाएँ (+)</option><option value="decrease">Stock घटाएँ (−)</option></select></div></div>
+            <div class="form-row"><div><label for="stockAdjustmentQuantity">Quantity *</label><input id="stockAdjustmentQuantity" type="number" min="0.001" step="0.001" required placeholder="जैसे 2"></div>
+              <div><label for="stockAdjustmentDate">Date *</label><input id="stockAdjustmentDate" type="date" required></div></div>
+            <label for="stockAdjustmentReason">Reason *</label><input id="stockAdjustmentReason" maxlength="500" minlength="3" required placeholder="जैसे Physical stock count / damaged goods">
+            <p id="stockAdjustmentCurrent" class="hint">Product चुनें — current stock यहाँ दिखेगा।</p>
+            <button class="primary" type="submit">Stock Adjustment Post करें</button>
+            <p id="stockAdjustmentMessage" class="message" role="status"></p>
+          </form>
+        </article>
         <article class="panel stock-history-panel" id="stockMovementHistory">
           <div class="panel-heading"><div><h3>📋 Stock Movement History</h3><p class="hint">हर Purchase और Sales की तारीखवार जानकारी</p></div><button type="button" class="secondary" id="stockHistoryRefresh">Refresh</button></div>
           <div class="stock-history-filters">
@@ -177,7 +190,7 @@
             <div><label for="stockHistoryFrom">From Date</label><input id="stockHistoryFrom" type="date"></div>
             <div><label for="stockHistoryTo">To Date</label><input id="stockHistoryTo" type="date"></div>
           </div>
-          <div class="table-wrap"><table><thead><tr><th>Movement Date</th><th>Product</th><th>Type</th><th>Invoice</th><th>Party</th><th>Quantity</th><th>Effect</th></tr></thead><tbody id="stockHistoryRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Movement Date</th><th>Product</th><th>Type</th><th>Invoice / Reason</th><th>Party</th><th>Quantity</th><th>Effect</th></tr></thead><tbody id="stockHistoryRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
           <p id="stockHistoryMessage" class="hint" role="status"></p>
         </article>
       </section>
