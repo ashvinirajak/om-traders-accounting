@@ -347,7 +347,7 @@
       $("invoiceType").disabled = true;
       $("invoiceNumber").value = invoice.invoice_no || "";
       $("invoiceDate").value = invoice.invoice_date || "";
-      $("invoiceDate").disabled = false;
+      $("invoiceDate").disabled = true;
       $("invoiceDiscount").value = Number(invoice.discount || 0);
       await loadInvoiceOptions(invoice.party_id);
       $("invoiceLines").innerHTML = "";
