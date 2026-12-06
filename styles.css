@@ -216,3 +216,15 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 
 /* The Gateway itself is the navigation home; hide the secondary module bar there only. */
 #appView.page-mode.gateway-mode>.tally-menu{display:none}
+
+/* Tally-style searchable Go To launcher */
+.go-to-dialog{width:min(520px,calc(100vw - 24px));max-width:none;max-height:min(78dvh,680px);padding:18px;border:1px solid #cbd5df;border-radius:12px;box-shadow:0 18px 60px #10283b44;color:#1e3448}
+.go-to-dialog::backdrop{background:#10283b88;backdrop-filter:blur(2px)}
+.go-to-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.go-to-heading h2{margin:0;font-size:20px}
+.go-to-dialog>label{display:block;margin:0 0 6px;font-size:13px;font-weight:700}
+.go-to-dialog input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #aebdca;border-radius:8px;font:inherit}
+.go-to-results{display:grid;gap:5px;max-height:48dvh;overflow:auto;margin-top:10px}
+.go-to-results button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e0e6ec;border-radius:7px;background:#f7f9fb;color:#20384d;text-align:left;font:inherit;cursor:pointer}
+.go-to-results button:hover,.go-to-results button:focus{outline:2px solid #2868b4;background:#eaf3fc}
+.go-to-results small{color:#718398;font-size:11px}
