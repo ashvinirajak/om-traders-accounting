@@ -391,7 +391,7 @@
       <td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${row.invoice_type === "sale" ? "Sales" : "Purchase"}</td>
       <td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td>
       <td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td>
-      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
+      <td>${row.status === "draft" ? `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action danger" data-delete-draft-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Delete</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>` : "अनुमति नहीं"}` : `${hasPermission(row.invoice_type === "sale" ? "sales" : "purchase") ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${row.invoice_type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`}</td></tr>`).join("") : '<tr><td colspan="7">अभी कोई Invoice नहीं है।</td></tr>';
   }
   async function postInvoice(id, button) {
     const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
@@ -1460,6 +1460,21 @@
     if (postedEditButton) { await editPostedInvoice(postedEditButton.dataset.editPostedInvoice); return; }
     const editButton = event.target.closest("[data-edit-invoice]");
     if (editButton) { await editDraftInvoice(editButton.dataset.editInvoice); return; }
+    const deleteDraftButton = event.target.closest("[data-delete-draft-invoice]");
+    if (deleteDraftButton) {
+      const permission = deleteDraftButton.dataset.invoiceType === "sale" ? "sales" : "purchase";
+      if (!hasPermission(permission)) return alert("इस Draft को हटाने की अनुमति नहीं है।");
+      if (!confirm("इस Draft Invoice को स्थायी रूप से हटाएँ? केवल Draft हटेगा; Posted Invoice सुरक्षित रहेंगे।")) return;
+      deleteDraftButton.disabled = true;
+      const { error } = await client.rpc("delete_om_draft_invoice", {
+        p_invoice_id: deleteDraftButton.dataset.deleteDraftInvoice,
+        p_owner_id: businessOwnerId
+      });
+      if (error) { deleteDraftButton.disabled = false; return alert("Draft Delete नहीं हुआ: " + error.message); }
+      try { await refreshAfterAccountingMutation(); alert("Draft Invoice हटा दिया गया।"); }
+      catch (refreshError) { alert("Draft हट गया, लेकिन सूची Refresh नहीं हुई: " + refreshError.message); }
+      return;
+    }
     const postButton = event.target.closest("[data-post-invoice]");
     const printButton = event.target.closest("[data-print-invoice]");
     const shareButton = event.target.closest("[data-share-invoice]");
