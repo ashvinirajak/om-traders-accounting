@@ -844,7 +844,7 @@
   let gstReturnData = null;
   function gstSupplyType(buyerGstin, sellerGstin) {
     const buyerState=String(buyerGstin||"").trim().slice(0,2), sellerState=String(sellerGstin||"").trim().slice(0,2);
-    if(!/^\\d{2}$/.test(buyerState)||!/^\\d{2}$/.test(sellerState)) return "Unverified";
+    if(!/^\d{2}$/.test(buyerState)||!/^\d{2}$/.test(sellerState)) return "Unverified";
     return buyerState===sellerState ? "Intra-state" : "Inter-state";
   }
   async function buildGstReturnSummary() {
