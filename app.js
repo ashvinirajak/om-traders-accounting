@@ -146,8 +146,8 @@
     const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const [business, sales, purchases, customers, products] = await Promise.all([
       client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", businessOwnerId).maybeSingle(),
-      hasPermission("sales") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted") : Promise.resolve({data:[],error:null}),
-      hasPermission("purchase") ? client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted") : Promise.resolve({data:[],error:null}),
+      hasPermission("sales") ? fetchAllRows(() => client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})) : Promise.resolve({data:[],error:null}),
+      hasPermission("purchase") ? fetchAllRows(() => client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})) : Promise.resolve({data:[],error:null}),
       canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
       canReadProducts ? client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId) : Promise.resolve({data:[],count:0,error:null})
     ]);
@@ -527,8 +527,8 @@
     const popup = window.open("about:blank", "_blank");
     const [partyResult, invoiceResult, transactionResult, businessResult] = await Promise.all([
       client.from("parties").select("id,name,phone,party_type").eq("id", partyId).eq("owner_id", businessOwnerId).single(),
-      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("party_id", partyId).eq("status", "posted"),
-      client.from("transactions").select("transaction_type,amount").eq("owner_id", businessOwnerId).eq("party_id", partyId),
+      fetchAllRows(() => client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("party_id", partyId).eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})),
+      fetchAllRows(() => client.from("transactions").select("transaction_type,amount").eq("owner_id", businessOwnerId).eq("party_id", partyId).order("transaction_date")).then(data=>({data,error:null})),
       client.from("businesses").select("business_name").eq("owner_id", businessOwnerId).maybeSingle()
     ]);
     const party = partyResult.data;
@@ -581,8 +581,8 @@
     if(!partyId){$("ledgerRows").innerHTML='<tr><td colspan="6">Ledger देखने के लिए Party चुनें।</td></tr>';$("ledgerOpening").textContent=money(0);$("ledgerClosing").textContent=money(0);return;}
     const party=partiesCache.find(p=>p.id===partyId);
     const [invoices,tx]=await Promise.all([
-      client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,status").eq("owner_id",businessOwnerId).eq("party_id",partyId).eq("status","posted"),
-      client.from("transactions").select("transaction_date,transaction_type,amount,payment_mode,reference_no,notes").eq("owner_id",businessOwnerId).eq("party_id",partyId)
+      fetchAllRows(() => client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,total_amount,status").eq("owner_id",businessOwnerId).eq("party_id",partyId).eq("status","posted").order("invoice_date")).then(data=>({data,error:null})),
+      fetchAllRows(() => client.from("transactions").select("transaction_date,transaction_type,amount,payment_mode,reference_no,notes").eq("owner_id",businessOwnerId).eq("party_id",partyId).order("transaction_date")).then(data=>({data,error:null}))
     ]);
     if(invoices.error)throw invoices.error;if(tx.error)throw tx.error;
     const opening=Number(party?.opening_balance||0);
@@ -654,8 +654,8 @@
   async function loadFinancialOverview() {
     setMessage("financialReportMessage", "वित्तीय सारांश लोड हो रहा है…");
     const [invoices, transactions] = await Promise.all([
-      client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("status", "posted"),
-      client.from("transactions").select("party_id,transaction_type,amount").eq("owner_id", businessOwnerId)
+      fetchAllRows(() => client.from("invoices").select("invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})),
+      fetchAllRows(() => client.from("transactions").select("party_id,transaction_type,amount").eq("owner_id", businessOwnerId).order("transaction_date")).then(data=>({data,error:null}))
     ]);
     if (invoices.error) throw invoices.error;
     if (transactions.error) throw transactions.error;
@@ -667,8 +667,8 @@
     let receivable = 0, payable = 0;
     const partyIds = new Set((transactions.data || []).map(x => x.party_id));
     const [parties, allInvoices] = await Promise.all([
-      client.from("parties").select("id,party_type").eq("owner_id", businessOwnerId),
-      client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("status", "posted")
+      fetchAllRows(() => client.from("parties").select("id,party_type").eq("owner_id", businessOwnerId).order("id")).then(data=>({data,error:null})),
+      fetchAllRows(() => client.from("invoices").select("party_id,invoice_type,total_amount").eq("owner_id", businessOwnerId).eq("status", "posted").order("invoice_date")).then(data=>({data,error:null}))
     ]);
     if (parties.error) throw parties.error;
     if (allInvoices.error) throw allInvoices.error;
@@ -695,12 +695,21 @@
 
   async function loadDayBook() {
     const from = $("reportFrom").value, to = $("reportTo").value;
-    let iq = client.from("invoices").select("invoice_no,invoice_type,invoice_date,total_amount,parties(name)").eq("owner_id", businessOwnerId).eq("status", "posted").order("invoice_date");
-    let tq = client.from("transactions").select("transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)").eq("owner_id", businessOwnerId).order("transaction_date");
-    if (from) { iq = iq.gte("invoice_date", from); tq = tq.gte("transaction_date", from); }
-    if (to) { iq = iq.lte("invoice_date", to); tq = tq.lte("transaction_date", to); }
-    const results = await Promise.all([iq, tq]); if (results[0].error) throw results[0].error; if (results[1].error) throw results[1].error;
-    const rows = (results[0].data || []).map(x => ({date:x.invoice_date,ref:x.invoice_no,type:x.invoice_type==="sale"?"Sales":"Purchase",party:x.parties?.name||"",amount:Number(x.total_amount||0),mode:""})).concat((results[1].data || []).map(x => ({date:x.transaction_date,ref:x.reference_no||"—",type:x.transaction_type==="receipt"?"Receipt":"Payment",party:x.parties?.name||"",amount:Number(x.amount||0),mode:x.payment_mode||""})));
+    const [invoices,transactions] = await Promise.all([
+      fetchAllRows(() => {
+        let query=client.from("invoices").select("invoice_no,invoice_type,invoice_date,total_amount,parties(name)").eq("owner_id",businessOwnerId).eq("status","posted").order("invoice_date");
+        if(from) query=query.gte("invoice_date",from);
+        if(to) query=query.lte("invoice_date",to);
+        return query;
+      }),
+      fetchAllRows(() => {
+        let query=client.from("transactions").select("transaction_type,transaction_date,amount,payment_mode,reference_no,parties(name)").eq("owner_id",businessOwnerId).order("transaction_date");
+        if(from) query=query.gte("transaction_date",from);
+        if(to) query=query.lte("transaction_date",to);
+        return query;
+      })
+    ]);
+    const rows = (invoices || []).map(x => ({date:x.invoice_date,ref:x.invoice_no,type:x.invoice_type==="sale"?"Sales":"Purchase",party:x.parties?.name||"",amount:Number(x.total_amount||0),mode:""})).concat((transactions || []).map(x => ({date:x.transaction_date,ref:x.reference_no||"—",type:x.transaction_type==="receipt"?"Receipt":"Payment",party:x.parties?.name||"",amount:Number(x.amount||0),mode:x.payment_mode||""})));
     rows.sort((x,y) => x.date.localeCompare(y.date) || x.type.localeCompare(y.type));
     const totals = {Sales:0,Purchase:0,Receipt:0,Payment:0}; rows.forEach(x => { totals[x.type] += x.amount; });
     $("reportSales").textContent=money(totals.Sales); $("reportPurchase").textContent=money(totals.Purchase); $("reportReceipt").textContent=money(totals.Receipt); $("reportPayment").textContent=money(totals.Payment);
@@ -719,9 +728,12 @@
     const from=$("gstReturnFrom").value,to=$("gstReturnTo").value;
     if(!from||!to||from>to) return setMessage("gstReturnMessage","सही From और To तारीख चुनें।",true);
     setMessage("gstReturnMessage","Posted invoices लोड हो रहे हैं…");
-    const results=await Promise.all([client.from("businesses").select("gstin").eq("owner_id",businessOwnerId).maybeSingle(),client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")]);
-    if(results[0].error) throw results[0].error; if(results[1].error) throw results[1].error;
-    const sellerGstin=results[0].data?.gstin||"", rows=(results[1].data||[]).map(inv=>({date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:inv.parties?.gstin||"",taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),type:gstSupplyType(inv.parties?.gstin,sellerGstin),kind:inv.invoice_type}));
+    const [businessResult,invoices]=await Promise.all([
+      client.from("businesses").select("gstin").eq("owner_id",businessOwnerId).maybeSingle(),
+      fetchAllRows(() => client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,subtotal,discount,tax_amount,total_amount,parties(name,gstin)").eq("owner_id",businessOwnerId).eq("status","posted").gte("invoice_date",from).lte("invoice_date",to).order("invoice_date"))
+    ]);
+    if(businessResult.error) throw businessResult.error;
+    const sellerGstin=businessResult.data?.gstin||"", rows=(invoices||[]).map(inv=>({date:inv.invoice_date,invoice:inv.invoice_no,party:inv.parties?.name||"",gstin:inv.parties?.gstin||"",taxable:Math.max(0,Number(inv.subtotal||0)-Number(inv.discount||0)),tax:Number(inv.tax_amount||0),type:gstSupplyType(inv.parties?.gstin,sellerGstin),kind:inv.invoice_type}));
     const sales=rows.filter(x=>x.kind==="sale"), purchases=rows.filter(x=>x.kind==="purchase");
     const totals=list=>list.reduce((a,x)=>{a.taxable+=x.taxable;a.tax+=x.tax;if(x.type==="Inter-state")a.igst+=x.tax;else if(x.type==="Intra-state"){const half=Number((x.tax/2).toFixed(2));a.cgst+=half;a.sgst+=Number((x.tax-half).toFixed(2));}else a.unknown+=x.tax;return a;},{taxable:0,tax:0,igst:0,cgst:0,sgst:0,unknown:0});
     const st=totals(sales),pt=totals(purchases);gstReturnData={from,to,sellerGstin,sales,purchases,salesTotals:st,purchaseTotals:pt};
@@ -1263,6 +1275,8 @@
     if(!confirm("Restore से पहले वर्तमान डेटा का backup बनेगा। समान ID वाले records overwrite होंगे। जारी रखें?"))return;
     await runBusinessBackup();
     for(const table of BACKUP_TABLES){
+      // Audit history is export-only: do not allow a client restore to forge audit records.
+      if(table==="invoice_edit_audit") continue;
       const rows=payload.data[table]||[]; if(!rows.length)continue;
       const {error}=await client.from(table).upsert(rows,{onConflict:table==="businesses"?"owner_id":"id"});
       if(error)throw new Error(table+" restore नहीं हुआ: "+error.message);
