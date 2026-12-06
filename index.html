@@ -44,11 +44,18 @@
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
       <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
+      <dialog id="goToDialog" class="go-to-dialog" aria-labelledby="goToTitle">
+        <div class="go-to-heading"><h2 id="goToTitle">Go To</h2><button id="goToClose" class="secondary" type="button" aria-label="Close Go To">Close</button></div>
+        <label for="goToSearch">किस मॉड्यूल में जाना है?</label>
+        <input id="goToSearch" type="search" autocomplete="off" placeholder="जैसे Ledger, GST, Day Book…">
+        <div id="goToResults" class="go-to-results" role="list"></div>
+        <p class="hint">Shortcut: Ctrl + K</p>
+      </dialog>
 
       <section class="gateway-panel tally-gateway-screen" id="gateway">
         <div class="tally-bluebar">
           <div class="tally-product"><strong>LekhaNova</strong><span>BUSINESS ACCOUNTING</span></div>
-          <div class="tally-top-actions"><a href="#setupNotice">K: Company</a><a href="#daybook">Y: Data</a><a href="#gstTools">Z: Exchange</a><a class="tally-go" href="#gateway">G: Go To</a><a href="#backups">O: Import</a><a href="#backups">E: Export</a><a href="#gstTools">F1: Help</a></div>
+          <div class="tally-top-actions"><a href="#setupNotice">K: Company</a><a href="#daybook">Y: Data</a><a href="#gstTools">Z: Exchange</a><a class="tally-go" id="goToOpen" href="#gateway" aria-haspopup="dialog">G: Go To</a><a href="#backups">O: Import</a><a href="#backups">E: Export</a><a href="#gstTools">F1: Help</a></div>
         </div>
         <div class="tally-gateway-body">
           <aside class="tally-company-pane">
@@ -196,8 +203,12 @@
           </form>
         </article>
         <article class="panel">
-          <div class="panel-heading"><h3>Recent Invoices</h3><span class="hint">Draft को Post करें; Posted को Print करें</span></div>
-          <div class="table-wrap"><table><thead><tr><th>Invoice No.</th><th>Type</th><th>Date</th><th>Party</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="invoiceRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+          <div class="panel-heading"><h3>Sales Register</h3><span class="hint">सभी Sales Bills • Draft / Posted • Edit / Correct / Print</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Invoice No.</th><th>Date</th><th>Customer</th><th>Taxable ₹</th><th>GST ₹</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="salesRegisterRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h3>Purchase Register</h3><span class="hint">सभी Purchase Bills • Draft / Posted • Edit / Correct / Print</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Bill No.</th><th>Date</th><th>Supplier</th><th>Taxable ₹</th><th>GST ₹</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="purchaseRegisterRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
         </article>
       </section>
 
@@ -218,7 +229,7 @@
           <button class="primary" type="submit">+ Save Payment / Receipt</button><p id="transactionMessage" class="message" role="status"></p>
         </form></article>
         <article class="panel"><h3>Party Outstanding Summary</h3><div class="table-wrap"><table><thead><tr><th>Party</th><th>Customer से लेना ₹</th><th>Supplier को देना ₹</th><th>Net ₹</th><th>Action</th></tr></thead><tbody id="outstandingRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div><p class="hint">यह सारांश Posted invoices और दर्ज Receipt/Payment पर आधारित है। Opening balance शामिल नहीं है।</p></article>
-        <article class="panel"><h3>Payment / Receipt History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Amount ₹</th><th>Mode</th><th>Reference</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></article>
+        <article class="panel"><h3>Payment / Receipt History</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Amount ₹</th><th>Mode</th><th>Reference</th><th>Action</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></article>
       </section>
 
 
@@ -328,7 +339,7 @@
         </article>
         <article class="panel">
           <div class="panel-heading"><h3>Voucher Register</h3><button id="refreshAccountingVouchers" class="secondary" type="button">Refresh</button></div><p class="hint">इस Register में नए Journal/Contra/Payment/Receipt vouchers के साथ पुराने posted Sales/Purchase invoices और Receipt/Payment transactions भी दिखेंगे। पुराने records के Debit/Credit कॉलम में केवल document amount का सार दिखता है; उनका पूरा ledger impact Trial Balance में है। पुराने records दोबारा post नहीं किए जाते।</p>
-          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Narration</th><th>Debit ₹</th><th>Credit ₹</th><th>Status</th></tr></thead><tbody id="accountingVoucherRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Narration</th><th>Debit ₹</th><th>Credit ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="accountingVoucherRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
         </article>
       </section>
       <section class="workspace" id="gstTools">
