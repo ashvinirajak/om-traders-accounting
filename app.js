@@ -1461,7 +1461,7 @@
     setMessage('invoiceMessage','Draft सफलतापूर्वक सेव/अपडेट हुआ। Posting से पहले जाँचें।');
   });
   $("invoiceEditCancel").addEventListener("click", cancelInvoiceEdit);
-  $("invoiceRows").addEventListener("click", async event => {
+  ["salesRegisterRows", "purchaseRegisterRows"].forEach(registerId => $(registerId).addEventListener("click", async event => {
     const postedEditButton = event.target.closest("[data-edit-posted-invoice]");
     if (postedEditButton) { await editPostedInvoice(postedEditButton.dataset.editPostedInvoice); return; }
     const editButton = event.target.closest("[data-edit-invoice]");
@@ -1487,7 +1487,7 @@
     if (postButton) await postInvoice(postButton.dataset.postInvoice, postButton);
     if (printButton) await printInvoice(printButton.dataset.printInvoice);
     if (shareButton) await shareInvoiceWhatsApp(shareButton.dataset.shareInvoice);
-  });
+  }));
   $("outstandingRows").addEventListener("click", async event => {
     const reminderButton = event.target.closest("[data-remind-party]");
     if (reminderButton) await sharePaymentReminder(reminderButton.dataset.remindParty);
