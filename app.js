@@ -328,16 +328,45 @@
     setMessage("invoiceMessage", "नया " + (type === "customer" ? "Customer" : "Supplier") + " सेव होकर Invoice में चुन लिया गया।");
   }
   async function editPostedInvoice(id) {
-    const { data: invoice, error } = await client.from("invoices").select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)").eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
-    if (error) return setMessage("invoiceMessage", "Posted Invoice नहीं खुला: " + error.message, true);
-    if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) return alert("इस Invoice को edit करने की अनुमति नहीं है।");
-    $("invoiceType").value = invoice.invoice_type; $("invoiceType").dispatchEvent(new Event("change")); $("invoiceType").disabled = true;
-    $("invoiceNumber").value = invoice.invoice_no || ""; $("invoiceDate").value = invoice.invoice_date || ""; $("invoiceDate").disabled = true;
-    $("invoiceDiscount").value = Number(invoice.discount || 0); await loadInvoiceOptions(invoice.party_id); $("invoiceLines").innerHTML = "";
-    (invoice.invoice_items || []).forEach(item => { addInvoiceLine(); const row = $("invoiceLines").lastElementChild; row.querySelector(".line-product").value = item.product_id || ""; row.querySelector(".line-qty").value = item.quantity; row.querySelector(".line-rate").value = item.rate; row.querySelector(".line-gst").value = item.gst_percent; });
-    if (!invoice.invoice_items?.length) addInvoiceLine(); editingPostedInvoiceId = invoice.id;
-    $("invoiceSubmitButton").textContent = "Update Posted Invoice"; $("invoiceEditCancel").hidden = false; invoiceAmounts();
-    setMessage("invoiceMessage", "Posted Invoice Correction mode में खुला है। तारीख और Invoice type लॉक हैं; Product, मात्रा, Rate, GST और Discount बदल सकते हैं।");
+    const message = $("invoiceMessage");
+    setMessage("invoiceMessage", "Posted Bill खोला जा रहा है…");
+    $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
+    try {
+      if (!client || !businessOwnerId) throw new Error("Login session या Business उपलब्ध नहीं है। Logout करके दोबारा Login करें।");
+      const { data: invoice, error } = await client.from("invoices")
+        .select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)")
+        .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+      if (error) throw error;
+      if (!invoice) throw new Error("यह Posted Bill नहीं मिला।");
+      if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) throw new Error("इस Invoice को edit करने की अनुमति नहीं है।");
+      $("invoiceType").value = invoice.invoice_type;
+      $("invoiceType").dispatchEvent(new Event("change"));
+      $("invoiceType").disabled = true;
+      $("invoiceNumber").value = invoice.invoice_no || "";
+      $("invoiceDate").value = invoice.invoice_date || "";
+      $("invoiceDate").disabled = true;
+      $("invoiceDiscount").value = Number(invoice.discount || 0);
+      await loadInvoiceOptions(invoice.party_id);
+      $("invoiceLines").innerHTML = "";
+      (invoice.invoice_items || []).forEach(item => {
+        addInvoiceLine();
+        const row = $("invoiceLines").lastElementChild;
+        row.querySelector(".line-product").value = item.product_id || "";
+        row.querySelector(".line-qty").value = item.quantity;
+        row.querySelector(".line-rate").value = item.rate;
+        row.querySelector(".line-gst").value = item.gst_percent;
+      });
+      if (!invoice.invoice_items?.length) addInvoiceLine();
+      editingPostedInvoiceId = invoice.id;
+      $("invoiceSubmitButton").textContent = "Update Posted Invoice";
+      $("invoiceEditCancel").hidden = false;
+      invoiceAmounts();
+      setMessage("invoiceMessage", "Posted Invoice Correction mode में खुला है। बदलाव करके Update Posted Invoice दबाएँ।");
+    } catch (error) {
+      $("invoiceType").disabled = false;
+      $("invoiceDate").disabled = false;
+      setMessage("invoiceMessage", "बिल नहीं खुला: " + (error?.message || String(error)), true);
+    }
     $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   async function editDraftInvoice(id) {
@@ -1478,9 +1507,21 @@
   $("invoiceEditCancel").addEventListener("click", cancelInvoiceEdit);
   ["salesRegisterRows", "purchaseRegisterRows"].forEach(registerId => $(registerId).addEventListener("click", async event => {
     const postedEditButton = event.target.closest("[data-edit-posted-invoice]");
-    if (postedEditButton) { await editPostedInvoice(postedEditButton.dataset.editPostedInvoice); return; }
+    if (postedEditButton) {
+      postedEditButton.disabled = true;
+      const originalText = postedEditButton.textContent;
+      postedEditButton.textContent = "खोल रहे हैं…";
+      try { await editPostedInvoice(postedEditButton.dataset.editPostedInvoice); }
+      catch (error) { setMessage("invoiceMessage", "Correction नहीं खुला: " + (error?.message || String(error)), true); $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      finally { postedEditButton.disabled = false; postedEditButton.textContent = originalText; }
+      return;
+    }
     const editButton = event.target.closest("[data-edit-invoice]");
-    if (editButton) { await editDraftInvoice(editButton.dataset.editInvoice); return; }
+    if (editButton) {
+      try { await editDraftInvoice(editButton.dataset.editInvoice); }
+      catch (error) { setMessage("invoiceMessage", "Draft Edit नहीं खुला: " + (error?.message || String(error)), true); $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      return;
+    }
     const deleteDraftButton = event.target.closest("[data-delete-draft-invoice]");
     if (deleteDraftButton) {
       const permission = deleteDraftButton.dataset.invoiceType === "sale" ? "sales" : "purchase";
