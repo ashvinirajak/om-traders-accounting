@@ -108,7 +108,7 @@
       ledger: can("reports") && canReadParties,
       daybook: canViewOperationalReports,
       reports: canViewOperationalReports,
-      accountingReports: can("reports"), gstReturns: can("reports"), backup: isAdmin
+      accountingReports: can("reports"), gstReturns: can("reports"), backups: isAdmin
     };
     Object.entries(pageAccess).forEach(([id, allowed]) => {
       if ($(id)) $(id).hidden = !allowed;
@@ -1722,6 +1722,57 @@
   gstQuickInputs.forEach(id => $(id)?.addEventListener("input",updateQuickGst));
   gstQuickInputs.forEach(id => $(id)?.addEventListener("change",updateQuickGst));
   updateQuickGst();
+
+
+  // Tally-style Go To launcher: only show modules available to the signed-in role.
+  const goToDialog = $("goToDialog");
+  const goToSearch = $("goToSearch");
+  const goToResults = $("goToResults");
+  const GO_TO_PAGES = [
+    ["Gateway","gateway","Home • Main menu"],
+    ["Dashboard","dashboardPage","Business overview • Stock counts"],
+    ["Masters","masters","Parties • Products • Stock"],
+    ["Sales / Purchase","billing","Invoices • Sales Register • Purchase Register"],
+    ["A/C Vouchers","voucherBook","Journal • Contra • Payment • Receipt"],
+    ["Banking","accounts","Payments • Receipts • Outstanding"],
+    ["Ledgers","ledger","Party ledger • Balances"],
+    ["Day Book","daybook","Daily entries • Export"],
+    ["Overview","reports","Financial overview"],
+    ["A/C Reports","accountingReports","Trial Balance • Profit & Loss • Balance Sheet"],
+    ["GST Returns","gstReturns","GSTR-1 • GSTR-3B • GSTR-2B"],
+    ["GST Tools","gstTools","GST calculator"],
+    ["Data Backup","backups","Owner backup • Restore"],
+    ["Employees","employeeManagement","Staff • Permissions"]
+  ];
+  function renderGoToResults(){
+    if(!goToResults)return;
+    const term=String(goToSearch?.value||"").trim().toLowerCase();
+    const matches=GO_TO_PAGES.filter(([label,target,description])=>{
+      const section=$(target);
+      return section&&!section.hidden&&(!term||(label+" "+description).toLowerCase().includes(term));
+    });
+    goToResults.innerHTML=matches.length?matches.map(([label,target,description])=>
+      '<button type="button" role="listitem" data-go-to-target="'+target+'"><span><strong>'+escapeHtml(label)+'</strong><br><small>'+escapeHtml(description)+'</small></span><small>Open →</small></button>'
+    ).join(""):'<p class="hint">कोई उपलब्ध मॉड्यूल नहीं मिला।</p>';
+  }
+  function openGoTo(){
+    if(!goToDialog||typeof goToDialog.showModal!=="function")return;
+    renderGoToResults();goToDialog.showModal();goToSearch.value="";renderGoToResults();goToSearch.focus();
+  }
+  $("goToOpen")?.addEventListener("click",event=>{event.preventDefault();openGoTo();});
+  $("goToClose")?.addEventListener("click",()=>goToDialog.close());
+  goToSearch?.addEventListener("input",renderGoToResults);
+  goToResults?.addEventListener("click",event=>{
+    const button=event.target.closest("[data-go-to-target]");if(!button)return;
+    const section=$(button.dataset.goToTarget);if(!section||section.hidden)return;
+    goToDialog.close();section.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  document.addEventListener("keydown",event=>{
+    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){
+      if($("appView").classList.contains("hidden"))return;
+      event.preventDefault();if(!goToDialog.open)openGoTo();
+    }
+  });
 
   // Basic four-function calculator; avoids eval and handles divide-by-zero safely.
   const calcDisplay = $("quickCalcDisplay");
