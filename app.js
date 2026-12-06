@@ -332,6 +332,9 @@
     setMessage("invoiceMessage", "Posted Bill खोला जा रहा है…");
     $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
     try {
+      const requiredFields = ["invoiceForm", "invoiceType", "invoiceNumber", "invoiceDate", "invoiceDiscount", "invoiceParty", "invoiceLines", "invoiceSubmitButton", "invoiceEditCancel", "invoiceSubtotal", "invoiceTax", "invoiceGrandTotal"];
+      const missingFields = requiredFields.filter(fieldId => !$(fieldId));
+      if (missingFields.length) throw new Error("Invoice स्क्रीन के कुछ फ़ील्ड लोड नहीं हुए (" + missingFields.join(", ") + ")। पेज Refresh करके फिर कोशिश करें।");
       if (!client || !businessOwnerId) throw new Error("Login session या Business उपलब्ध नहीं है। Logout करके दोबारा Login करें।");
       const { data: invoice, error } = await client.from("invoices")
         .select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)")
@@ -351,10 +354,16 @@
       (invoice.invoice_items || []).forEach(item => {
         addInvoiceLine();
         const row = $("invoiceLines").lastElementChild;
-        row.querySelector(".line-product").value = item.product_id || "";
-        row.querySelector(".line-qty").value = item.quantity;
-        row.querySelector(".line-rate").value = item.rate;
-        row.querySelector(".line-gst").value = item.gst_percent;
+        if (!row) throw new Error("Invoice की Product line नहीं बन पाई। पेज Refresh करके फिर कोशिश करें।");
+        const product = row.querySelector(".line-product");
+        const quantity = row.querySelector(".line-qty");
+        const rate = row.querySelector(".line-rate");
+        const gst = row.querySelector(".line-gst");
+        if (!product || !quantity || !rate || !gst) throw new Error("Product line के कुछ फ़ील्ड लोड नहीं हुए। पेज Refresh करके फिर कोशिश करें।");
+        product.value = item.product_id || "";
+        quantity.value = item.quantity;
+        rate.value = item.rate;
+        gst.value = item.gst_percent;
       });
       if (!invoice.invoice_items?.length) addInvoiceLine();
       editingPostedInvoiceId = invoice.id;
@@ -363,8 +372,9 @@
       invoiceAmounts();
       setMessage("invoiceMessage", "Posted Invoice Correction mode में खुला है। बदलाव करके Update Posted Invoice दबाएँ।");
     } catch (error) {
-      $("invoiceType").disabled = false;
-      $("invoiceDate").disabled = false;
+      if ($("invoiceType")) $("invoiceType").disabled = false;
+      if ($("invoiceDate")) $("invoiceDate").disabled = false;
+      editingPostedInvoiceId = null;
       setMessage("invoiceMessage", "बिल नहीं खुला: " + (error?.message || String(error)), true);
     }
     $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1249,12 +1259,21 @@
   }
 
   function invoiceAmounts() {
-    const lines = [...document.querySelectorAll('.invoice-line')].map(row => ({
-      productId: row.querySelector('.line-product').value,
-      qty: Number(row.querySelector('.line-qty').value || 0),
-      rate: Number(row.querySelector('.line-rate').value || 0),
-      gst: Number(row.querySelector('.line-gst').value || 0)
-    })).map(line => ({...line, amount: Number((line.qty * line.rate).toFixed(2))}));
+    const lines = [...document.querySelectorAll('.invoice-line')].map((row, index) => {
+      const product = row.querySelector('.line-product');
+      const quantity = row.querySelector('.line-qty');
+      const rate = row.querySelector('.line-rate');
+      const gst = row.querySelector('.line-gst');
+      if (!product || !quantity || !rate || !gst) {
+        throw new Error(`Invoice की Product line ${index + 1} अधूरी है। कृपया बिल दोबारा खोलें।`);
+      }
+      return {
+        productId: product.value,
+        qty: Number(quantity.value || 0),
+        rate: Number(rate.value || 0),
+        gst: Number(gst.value || 0)
+      };
+    }).map(line => ({...line, amount: Number((line.qty * line.rate).toFixed(2))}));
     const subtotal = Number(lines.reduce((sum,line)=>sum+line.amount,0).toFixed(2));
     const discount = Number($('invoiceDiscount').value || 0);
     const appliedDiscount = Math.min(Math.max(discount,0),subtotal);
