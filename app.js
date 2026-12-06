@@ -96,6 +96,7 @@
     if ($("employeeManagement")) $("employeeManagement").hidden = !(isAdmin && currentUser?.id === businessOwnerId);
     $("partyForm").hidden = !can("parties");
     $("productForm").hidden = !can("stock");
+    if ($("stockAdjustmentPanel")) $("stockAdjustmentPanel").hidden = !can("stock");
     $("partyRows").closest("article").hidden = !canReadParties;
     $("productRows").closest("article").hidden = !canReadProducts;
     const pageAccess = {
@@ -217,6 +218,12 @@
       historyProduct.innerHTML = '<option value="">सभी Products</option>' + productsCache.map(p => '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>').join("");
       if (productsCache.some(p => p.id === selected)) historyProduct.value = selected;
     }
+    const adjustmentProduct = $("stockAdjustmentProduct");
+    if (adjustmentProduct) {
+      const selectedAdjustment = adjustmentProduct.value;
+      adjustmentProduct.innerHTML = '<option value="">Product चुनें</option>' + productsCache.map(p => '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>').join("");
+      if (productsCache.some(p => p.id === selectedAdjustment)) adjustmentProduct.value = selectedAdjustment;
+    }
     document.querySelectorAll(".line-product").forEach(select => { const current=select.value; select.innerHTML='<option value="">Product चुनें</option>'+productsCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join(""); select.value=current; });
     if ($("stockHistoryRows")) await loadStockMovementHistory();
   }
@@ -266,33 +273,45 @@
     const toDate = $("stockHistoryTo").value;
     let rows;
     try {
-      rows = await fetchAllRows(() => {
-        let query = client.from("stock_movements")
-          .select("id,product_id,movement_type,quantity,created_at,products(name,unit),invoices(invoice_no,invoice_date,invoice_type,parties(name))")
-          .eq("owner_id", businessOwnerId).order("created_at", { ascending: false });
-        if (productId) query = query.eq("product_id", productId);
-        if (fromDate) query = query.gte("created_at", new Date(fromDate + "T00:00:00").toISOString());
-        if (toDate) {
-          const nextDay = new Date(toDate + "T00:00:00");
-          nextDay.setDate(nextDay.getDate() + 1);
-          query = query.lt("created_at", nextDay.toISOString());
-        }
-        return query;
-      });
+      const [invoiceRows, adjustmentRows] = await Promise.all([
+        fetchAllRows(() => {
+          let query = client.from("stock_movements").select("id,product_id,movement_type,quantity,created_at,products(name,unit),invoices(invoice_no,invoice_date,invoice_type,parties(name))").eq("owner_id", businessOwnerId).order("created_at", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          if (fromDate) query = query.gte("created_at", new Date(fromDate + "T00:00:00").toISOString());
+          if (toDate) { const nextDay = new Date(toDate + "T00:00:00"); nextDay.setDate(nextDay.getDate()+1); query = query.lt("created_at", nextDay.toISOString()); }
+          return query;
+        }),
+        fetchAllRows(() => {
+          let query = client.from("stock_adjustments").select("id,product_id,adjustment_type,quantity,reason,adjustment_date,created_at,products(name,unit)").eq("owner_id", businessOwnerId).order("created_at", { ascending: false });
+          if (productId) query = query.eq("product_id", productId);
+          if (fromDate) query = query.gte("adjustment_date", fromDate);
+          if (toDate) query = query.lte("adjustment_date", toDate);
+          return query;
+        })
+      ]);
+      rows = [...invoiceRows, ...adjustmentRows.map(row => ({
+        ...row,
+        movement_type: row.adjustment_type === "increase" ? "adjustment_in" : "adjustment_out",
+        created_at: row.adjustment_date ? new Date(row.adjustment_date + "T12:00:00").toISOString() : row.created_at,
+        adjustment_reason: row.reason,
+        invoices: { invoice_no: "Stock Adjustment", invoice_date: row.adjustment_date, parties: { name: "Manual adjustment" } }
+      }))].sort((a,b) => new Date(b.created_at || 0)-new Date(a.created_at || 0)).slice(0,250);
     } catch (error) {
       body.innerHTML = '<tr><td colspan="7">Stock History लोड नहीं हुई: ' + escapeHtml(error.message) + '</td></tr>';
       return;
     }
     body.innerHTML = rows.length ? rows.map(row => {
-      const purchase = row.movement_type === "purchase";
-      const invoice = row.invoices || {};
-      const party = invoice.parties || {};
+      const purchase = row.movement_type === "purchase", adjustmentIn = row.movement_type === "adjustment_in", adjustmentOut = row.movement_type === "adjustment_out";
+      const adjustment = adjustmentIn || adjustmentOut, increase = purchase || adjustmentIn;
+      const invoice = row.invoices || {}, party = invoice.parties || {};
       const date = row.created_at ? new Date(row.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+      const kind = adjustment ? (increase ? "Adjustment +" : "Adjustment −") : (purchase ? "Purchase" : "Sales");
+      const detail = adjustment ? row.adjustment_reason : ("Bill date: " + (invoice.invoice_date || "—"));
       return '<tr><td>' + escapeHtml(date) + '</td><td>' + escapeHtml(row.products?.name || "—") + '</td>' +
-        '<td>' + (purchase ? '<span class="stock-status healthy">Purchase</span>' : '<span class="stock-status low">Sales</span>') + '</td>' +
-        '<td>' + escapeHtml(invoice.invoice_no || "—") + '<small class="cell-sub">Bill date: ' + escapeHtml(invoice.invoice_date || "—") + '</small></td>' +
-        '<td>' + escapeHtml(party.name || "—") + '</td><td class="stock-quantity ' + (purchase ? "in" : "out") + '">' + (purchase ? "+" : "−") + Number(row.quantity || 0).toLocaleString("en-IN") + ' ' + escapeHtml(row.products?.unit || "") + '</td>' +
-        '<td>' + (purchase ? "Stock बढ़ा" : "Stock घटा") + '</td></tr>';
+        '<td><span class="stock-status ' + (increase ? "healthy" : "low") + '">' + kind + '</span></td>' +
+        '<td>' + escapeHtml(invoice.invoice_no || "—") + '<small class="cell-sub">' + escapeHtml(detail || "") + '</small></td>' +
+        '<td>' + escapeHtml(party.name || "—") + '</td><td class="stock-quantity ' + (increase ? "in" : "out") + '">' + (increase ? "+" : "−") + Number(row.quantity || 0).toLocaleString("en-IN") + ' ' + escapeHtml(row.products?.unit || "") + '</td>' +
+        '<td>' + (increase ? "Stock बढ़ा" : "Stock घटा") + '</td></tr>';
     }).join("") : '<tr><td colspan="7">चुनी गई अवधि में कोई Stock Movement नहीं मिला।</td></tr>';
     $("stockHistoryMessage").textContent = rows.length + " movements दिखाए गए (अधिकतम 250)।";
   }
@@ -1666,6 +1685,33 @@
   $("ledgerPrint").addEventListener("click",()=>window.print());
   $("partySearch").addEventListener("input", renderParties);
   $("productSearch").addEventListener("input", renderProducts);
+  $("stockAdjustmentDate").value = new Date().toISOString().slice(0,10);
+  $("stockAdjustmentForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser) return;
+    if (!hasPermission("stock")) return setMessage("stockAdjustmentMessage", "आपको Stock Adjustment की अनुमति नहीं है।", true);
+    const productId=$("stockAdjustmentProduct").value, product=productsCache.find(p=>p.id===productId);
+    const quantity=Number($("stockAdjustmentQuantity").value), type=$("stockAdjustmentType").value;
+    const reason=$("stockAdjustmentReason").value.trim(), date=$("stockAdjustmentDate").value;
+    if (!product || !Number.isFinite(quantity) || quantity<=0 || !date || reason.length<3) return setMessage("stockAdjustmentMessage","Product, valid quantity, date और reason भरें।",true);
+    const current=Number(product.current_stock ?? product.opening_stock ?? 0);
+    if(type==="decrease" && quantity>current) return setMessage("stockAdjustmentMessage","इतना stock उपलब्ध नहीं है। Current stock: "+current,true);
+    if(!confirm(product.name+" का stock "+quantity+" "+(product.unit||"")+" "+(type==="increase"?"बढ़ेगा":"घटेगा")+"। Reason: "+reason+"। Post करें?")) return;
+    const button=$("stockAdjustmentForm").querySelector('button[type="submit"]'); button.disabled=true;
+    setMessage("stockAdjustmentMessage","Stock Adjustment save हो रहा है…");
+    try {
+      const {data,error}=await client.rpc("create_om_stock_adjustment",{p_owner_id:businessOwnerId,p_product_id:productId,p_adjustment_type:type,p_quantity:quantity,p_reason:reason,p_adjustment_date:date});
+      if(error) throw error;
+      $("stockAdjustmentForm").reset(); $("stockAdjustmentDate").value=new Date().toISOString().slice(0,10);
+      setMessage("stockAdjustmentMessage","Stock Adjustment Post हो गया। नया stock: "+Number(data?.current_stock ?? current+(type==="increase"?quantity:-quantity)).toLocaleString("en-IN")+" "+(product.unit||""));
+      await loadProducts();
+    } catch(error) { setMessage("stockAdjustmentMessage","Stock Adjustment नहीं हुआ: "+error.message,true); }
+    finally { button.disabled=false; }
+  });
+  $("stockAdjustmentProduct").addEventListener("change",()=>{
+    const p=productsCache.find(x=>x.id===$("stockAdjustmentProduct").value);
+    $("stockAdjustmentCurrent").textContent=p?"Current Stock: "+Number(p.current_stock ?? p.opening_stock ?? 0).toLocaleString("en-IN")+" "+(p.unit||""):"Product चुनें — current stock यहाँ दिखेगा।";
+  });
   $("stockHistoryRefresh").addEventListener("click", () => loadStockMovementHistory());
   $("stockHistoryProduct").addEventListener("change", () => loadStockMovementHistory());
   $("stockHistoryFrom").addEventListener("change", () => loadStockMovementHistory());
