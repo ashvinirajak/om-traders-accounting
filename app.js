@@ -281,13 +281,13 @@
           if (toDate) { const nextDay = new Date(toDate + "T00:00:00"); nextDay.setDate(nextDay.getDate()+1); query = query.lt("created_at", nextDay.toISOString()); }
           return query;
         }),
-        fetchAllRows(() => {
+        hasPermission("stock") ? fetchAllRows(() => {
           let query = client.from("stock_adjustments").select("id,product_id,adjustment_type,quantity,reason,adjustment_date,created_at,products(name,unit)").eq("owner_id", businessOwnerId).order("created_at", { ascending: false });
           if (productId) query = query.eq("product_id", productId);
           if (fromDate) query = query.gte("adjustment_date", fromDate);
           if (toDate) query = query.lte("adjustment_date", toDate);
           return query;
-        })
+        }) : Promise.resolve([])
       ]);
       rows = [...invoiceRows, ...adjustmentRows.map(row => ({
         ...row,
