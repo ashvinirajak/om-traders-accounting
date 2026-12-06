@@ -5,5 +5,9 @@
   "backgroundColor": "#f3f6fb",
   "android": {
     "allowMixedContent": false
+  },
+  "server": {
+    "url": "https://ashvinirajak.github.io/om-traders-accounting/",
+    "cleartext": false
   }
 }
