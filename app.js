@@ -352,8 +352,7 @@
       await loadInvoiceOptions(invoice.party_id);
       $("invoiceLines").innerHTML = "";
       (invoice.invoice_items || []).forEach(item => {
-        addInvoiceLine();
-        const row = $("invoiceLines").lastElementChild;
+        const row = addInvoiceLine();
         if (!row) throw new Error("Invoice की Product line नहीं बन पाई। पेज Refresh करके फिर कोशिश करें।");
         const product = row.querySelector(".line-product");
         const quantity = row.querySelector(".line-qty");
@@ -391,8 +390,7 @@
     await loadInvoiceOptions(invoice.party_id);
     $("invoiceLines").innerHTML = "";
     (invoice.invoice_items || []).forEach(item => {
-      addInvoiceLine();
-      const row = $("invoiceLines").lastElementChild;
+      const row = addInvoiceLine();
       row.querySelector(".line-product").value = item.product_id || "";
       row.querySelector(".line-qty").value = item.quantity;
       row.querySelector(".line-rate").value = item.rate;
@@ -1286,7 +1284,7 @@
   }
 
   function invoiceAmounts() {
-    const lines = [...document.querySelectorAll('.invoice-line')].map((row, index) => {
+    const lines = [...$('invoiceLines').querySelectorAll('.invoice-line')].map((row, index) => {
       const product = row.querySelector('.line-product');
       const quantity = row.querySelector('.line-qty');
       const rate = row.querySelector('.line-rate');
@@ -1329,8 +1327,9 @@
     $('invoiceLines').appendChild(row);
     row.querySelector('.line-product').addEventListener('change',()=>{const p=productsCache.find(x=>x.id===row.querySelector('.line-product').value);if(p){row.querySelector('.line-rate').value=$('invoiceType').value==='sale'?Number(p.sale_rate||0):Number(p.purchase_rate||0);row.querySelector('.line-gst').value=Number(p.gst_percent||0);}invoiceAmounts();});
     row.querySelectorAll('input').forEach(el=>el.addEventListener('input',invoiceAmounts));
-    row.querySelector('.remove-line').addEventListener('click',()=>{if(document.querySelectorAll('.invoice-line').length===1)return alert('कम से कम एक Product लाइन जरूरी है।');row.remove();invoiceAmounts();});
+    row.querySelector('.remove-line').addEventListener('click',()=>{if($('invoiceLines').querySelectorAll('.invoice-line').length===1)return alert('कम से कम एक Product लाइन जरूरी है।');row.remove();invoiceAmounts();});
     invoiceAmounts();
+    return row;
   }
 
 
