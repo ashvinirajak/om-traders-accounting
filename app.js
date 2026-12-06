@@ -338,7 +338,7 @@
       if (!client || !businessOwnerId) throw new Error("Login session या Business उपलब्ध नहीं है। Logout करके दोबारा Login करें।");
       const { data: invoice, error } = await client.from("invoices")
         .select("id,invoice_no,invoice_type,invoice_date,party_id,discount,status,invoice_items(product_id,quantity,rate,gst_percent)")
-        .eq("id", id).eq("owner_id", businessOwnerId).eq("status", "posted").single();
+        .eq("id", id).eq("owner_id", businessOwnerId).single();
       if (error) throw error;
       if (!invoice) throw new Error("यह Posted Bill नहीं मिला।");
       if (!hasPermission(invoice.invoice_type === "sale" ? "sales" : "purchase")) throw new Error("इस Invoice को edit करने की अनुमति नहीं है।");
@@ -428,11 +428,12 @@
       .order("invoice_date", { ascending: false }));
     const renderRegister = (rows, type) => rows.length ? rows.map(row => {
       const permission = type === "sale" ? "sales" : "purchase";
+      const openButton = `<button class="table-action" data-open-invoice="${row.id}">Open Bill</button> `;
       const actions = row.status === "draft"
-        ? (hasPermission(permission)
+        ? openButton + (hasPermission(permission)
           ? `<button class="table-action" data-edit-invoice="${row.id}">Edit</button> <button class="table-action danger" data-delete-draft-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Delete</button> <button class="table-action" data-post-invoice="${row.id}" data-invoice-type="${row.invoice_type}">Post</button>`
           : "अनुमति नहीं")
-        : `${hasPermission(permission) ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`;
+        : openButton + `${hasPermission(permission) ? `<button class="table-action" data-edit-posted-invoice="${row.id}">Correct</button> ` : ""}<button class="table-action" data-print-invoice="${row.id}">Print</button> ${type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`;
       return `<tr><td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td><td>${money(row.subtotal)}</td><td>${money(row.tax_amount)}</td><td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td><td>${actions}</td></tr>`;
     }).join("") : '<tr><td colspan="8">अभी कोई रिकॉर्ड नहीं है।</td></tr>';
     $("salesRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "sale"), "sale");
@@ -442,6 +443,24 @@
     // on delegated bubbling from a dynamically replaced table body in WebView.
     ["salesRegisterRows", "purchaseRegisterRows"].forEach(registerId => {
       const register = $(registerId);
+      register.querySelectorAll("[data-open-invoice]").forEach(button => {
+        button.addEventListener("click", async event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (button.disabled) return;
+          button.disabled = true;
+          const originalText = button.textContent;
+          button.textContent = "खोल रहे हैं…";
+          try {
+            await printInvoice(button.dataset.openInvoice, false);
+          } catch (error) {
+            alert("पूरा Bill नहीं खुला: " + (error?.message || String(error)));
+          } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+          }
+        });
+      });
       register.querySelectorAll("[data-edit-posted-invoice]").forEach(button => {
         button.addEventListener("click", async event => {
           event.preventDefault();
@@ -499,7 +518,7 @@
     }
     alert("Invoice " + (data?.invoice_no || "") + " सफलतापूर्वक Posted हो गया। Stock भी अपडेट हो गया है।");
   }
-  async function printInvoice(id) {
+  async function printInvoice(id, autoPrint = true) {
     const win = window.open("", "_blank");
     if (!win) { alert("Print window blocked. कृपया इस साइट के लिए pop-ups allow करें।"); return; }
     const { data: inv, error } = await client.from("invoices")
@@ -559,7 +578,7 @@
       'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 5px;font-size:10px}th{background:#f0f1f3;text-align:center}.c{text-align:center}.n{text-align:right;white-space:nowrap}small{display:block}'+
       '.bottom{display:grid;grid-template-columns:55% 45%;min-height:145px}.notes{padding:12px;border-right:1px solid #999}.totals{padding:8px 12px}.tr{display:flex;justify-content:space-between;padding:4px 0;gap:10px}.grand{font-size:13px;border-top:1px solid #aaa;padding-top:7px}.balance{border-top:1px solid #aaa;padding-top:7px;font-size:13px}.words{font-weight:bold;font-style:italic;margin:8px 0}.sign{border-top:1px solid #999;min-height:75px;display:flex;justify-content:flex-end;padding:10px 16px;text-align:center}.sign div{width:42%;align-self:flex-end}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}'+
       '</style></head><body><div class="sheet"><div class="top"><div class="brand"><h1>'+escapeHtml(businessName)+'</h1><p>'+escapeHtml(biz?.address||'')+'</p><p>GSTIN: '+escapeHtml(biz?.gstin||'—')+'</p><p>'+escapeHtml(biz?.phone||'')+'</p></div>'+
-      '<div class="title"><h2>'+title+'</h2><b># : '+escapeHtml(inv.invoice_no)+'</b></div></div><div class="meta"><div><div class="mr"><span>Invoice Date</span><b>:</b><strong>'+escapeHtml(inv.invoice_date||'')+'</strong></div><div class="mr"><span>Terms</span><b>:</b><strong>Due on Receipt</strong></div><div class="mr"><span>Due Date</span><b>:</b><strong>'+escapeHtml(inv.due_date||inv.invoice_date||'')+'</strong></div></div>'+
+      '<div class="title"><h2>'+title+'</h2><b># : '+escapeHtml(inv.invoice_no)+'</b><b>'+ (inv.status === "draft" ? "DRAFT" : "POSTED") +'</b></div></div><div class="meta"><div><div class="mr"><span>Invoice Date</span><b>:</b><strong>'+escapeHtml(inv.invoice_date||'')+'</strong></div><div class="mr"><span>Terms</span><b>:</b><strong>Due on Receipt</strong></div><div class="mr"><span>Due Date</span><b>:</b><strong>'+escapeHtml(inv.due_date||inv.invoice_date||'')+'</strong></div></div>'+
       '<div><div class="mr"><span>Place Of Supply</span><b>:</b><strong>'+escapeHtml(party.address||'—')+'</strong></div></div></div><div class="label">'+(inv.invoice_type==="sale"?"Bill To":"Supplier")+'</div>'+
       '<div class="bill"><b>'+escapeHtml(party.name||'')+'</b><p>'+escapeHtml(party.address||'')+'</p><p>GSTIN: '+escapeHtml(party.gstin||'—')+'</p><p>'+escapeHtml(party.phone||'')+'</p></div>'+
       '<table><thead><tr><th rowspan="2">#</th><th rowspan="2">Item &amp; Description</th><th rowspan="2">HSN/SAC</th><th rowspan="2">Qty</th><th rowspan="2">Rate</th>'+taxHeaders+'<th rowspan="2">Amount</th></tr><tr><th>%</th><th>Amt</th>'+(taxMode==="intra"?'<th>%</th><th>Amt</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>'+
@@ -567,7 +586,7 @@
       '<div class="tr"><span>Sub Total</span><b>'+taxableTotal.toFixed(2)+'</b></div>'+taxTotalsHtml+
       (discount?'<div class="tr"><span>Discount</span><b>(-) '+discount.toFixed(2)+'</b></div>':'')+(adjustment?'<div class="tr"><span>Adjustment</span><b>'+adjustment.toFixed(2)+'</b></div>':'')+
       '<div class="tr grand"><b>Total</b><strong>₹'+grandTotal.toFixed(2)+'</strong></div><div class="tr"><span>Payment Made</span><b>0.00</b></div><div class="tr balance"><b>Balance Due</b><strong>₹'+grandTotal.toFixed(2)+'</strong></div></div></div>'+
-      '<div class="sign"><div>For '+escapeHtml(businessName)+'<br><br><br><b>Authorized Signature</b></div></div></div><script>window.onload=()=>window.print();<\/script></body></html>';
+      '<div class="sign"><div>For '+escapeHtml(businessName)+'<br><br><br><b>Authorized Signature</b></div></div></div><script>'+(autoPrint?'window.onload=()=>window.print();':'')+'<\/script></body></html>';
     win.document.write(html); win.document.close();
   }
 
