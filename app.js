@@ -427,6 +427,47 @@
     }).join("") : '<tr><td colspan="8">अभी कोई रिकॉर्ड नहीं है।</td></tr>';
     $("salesRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "sale"), "sale");
     $("purchaseRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "purchase"), "purchase");
+
+    // Bind edit actions directly to freshly-rendered buttons. This avoids relying
+    // on delegated bubbling from a dynamically replaced table body in WebView.
+    ["salesRegisterRows", "purchaseRegisterRows"].forEach(registerId => {
+      const register = $(registerId);
+      register.querySelectorAll("[data-edit-posted-invoice]").forEach(button => {
+        button.addEventListener("click", async event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (button.disabled) return;
+          button.disabled = true;
+          const originalText = button.textContent;
+          button.textContent = "खोल रहे हैं…";
+          try {
+            await editPostedInvoice(button.dataset.editPostedInvoice);
+          } catch (error) {
+            setMessage("invoiceMessage", "Correction नहीं खुला: " + (error?.message || String(error)), true);
+            $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
+          } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+          }
+        });
+      });
+      register.querySelectorAll("[data-edit-invoice]").forEach(button => {
+        button.addEventListener("click", async event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            await editDraftInvoice(button.dataset.editInvoice);
+          } catch (error) {
+            setMessage("invoiceMessage", "Draft Edit नहीं खुला: " + (error?.message || String(error)), true);
+            $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" });
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+    });
   }
   async function postInvoice(id, button) {
     const permission = button?.dataset.invoiceType === "sale" ? "sales" : "purchase";
@@ -1506,22 +1547,6 @@
   });
   $("invoiceEditCancel").addEventListener("click", cancelInvoiceEdit);
   ["salesRegisterRows", "purchaseRegisterRows"].forEach(registerId => $(registerId).addEventListener("click", async event => {
-    const postedEditButton = event.target.closest("[data-edit-posted-invoice]");
-    if (postedEditButton) {
-      postedEditButton.disabled = true;
-      const originalText = postedEditButton.textContent;
-      postedEditButton.textContent = "खोल रहे हैं…";
-      try { await editPostedInvoice(postedEditButton.dataset.editPostedInvoice); }
-      catch (error) { setMessage("invoiceMessage", "Correction नहीं खुला: " + (error?.message || String(error)), true); $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
-      finally { postedEditButton.disabled = false; postedEditButton.textContent = originalText; }
-      return;
-    }
-    const editButton = event.target.closest("[data-edit-invoice]");
-    if (editButton) {
-      try { await editDraftInvoice(editButton.dataset.editInvoice); }
-      catch (error) { setMessage("invoiceMessage", "Draft Edit नहीं खुला: " + (error?.message || String(error)), true); $("invoiceForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
-      return;
-    }
     const deleteDraftButton = event.target.closest("[data-delete-draft-invoice]");
     if (deleteDraftButton) {
       const permission = deleteDraftButton.dataset.invoiceType === "sale" ? "sales" : "purchase";
