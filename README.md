@@ -41,6 +41,14 @@ Apply the migrations in order in the Supabase SQL Editor:
 9. `supabase/migrations/20261203_login_voucher_repair.sql`
 10. `supabase/migrations/20261203_include_manual_vouchers_in_reports.sql`
 11. `supabase/migrations/20261203_chart_of_accounts_ledger_creation.sql`
+12. `supabase/migrations/20261203_employee_management.sql`
+13. `supabase/migrations/20261204_product_reorder_level.sql`
+14. `supabase/migrations/20261204_stock_movement_history_read_policy.sql`
+15. `supabase/migrations/20261205_edit_posted_entry_records.sql`
+16. `supabase/migrations/20261206_posted_invoice_correction.sql`
+17. `supabase/migrations/20261206_safe_draft_invoice_delete.sql`
+
+The employee-management migration adds active/inactive membership handling. The product reorder migration adds per-item low-stock thresholds. The stock-history policy lets authorized employees read stock movement history without granting them ownership of stock records. The posted-entry migrations add controlled correction of posted invoices and atomic updates to stock movements, invoice lines, journals, GST totals and COGS; the draft-delete migration permits deletion of drafts only. Review each migration and take a database backup before applying it. GitHub Pages does **not** apply SQL migrations automatically.
 
 The voucher repair migration creates the permission helper and accounting voucher tables/RPC in dependency order. The financial-report migration adds posted manual voucher lines to Trial Balance, P&L and Balance Sheet. The Chart of Accounts migration grants the owner permission to create additional ledgers; existing ledgers and posted entries are not changed. Take a database backup and review the migration before applying it. These SQL files are committed to GitHub; GitHub Pages does **not** apply them to Supabase automatically. Confirm that every required migration has been applied successfully before using posting, stock, vouchers, or accounting reports.
 
@@ -57,6 +65,9 @@ The voucher repair migration creates the permission helper and accounting vouche
 
 - Invoice discount is allocated across invoice lines before GST is calculated.
 - Posting a sale checks available stock and reduces it; posting a purchase increases stock. A new product's live stock starts from its opening quantity.
+- Stock Register shows each product's live quantity, and Stock Summary shows total products, low-stock count, out-of-stock count and estimated value (quantity × product purchase rate). Set a reorder threshold on each product to control its low-stock alert.
+- Stock Movement History lists purchase/sale quantities with invoice, party and date filters. Authorized employees need the stock-history read-policy migration to view it.
+- Product master edits deliberately do not overwrite live stock. Correct quantities through a properly audited stock-adjustment workflow rather than changing the product master; until that workflow is available, use verified opening quantities and posted purchase/sales invoices.
 - Cost of Goods Sold uses weighted-average posted purchase costs after allocating purchase invoice discounts proportionally to purchase lines. The final COGS migration rebuilds only the COGS/Inventory journal lines for posted sales.
 - Journal entries are created by database triggers when invoices and Payment / Receipt transactions are posted.
 - GST print presentation uses the seller and buyer GSTIN state codes to choose CGST + SGST or IGST. If the GSTIN state codes are unavailable, the printout labels the GST as state-unverified.
