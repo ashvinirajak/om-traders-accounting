@@ -440,12 +440,24 @@
     loadInvoiceOptions();
     invoiceAmounts();
   }
+  function compareInvoiceRegisterRows(a, b) {
+    const dateOrder = String(b.invoice_date || "").localeCompare(String(a.invoice_date || ""));
+    if (dateOrder) return dateOrder;
+    const suffix = value => {
+      const match = String(value || "").match(/(\d+)$/);
+      return match ? Number(match[1]) : null;
+    };
+    const aNo = suffix(a.invoice_no), bNo = suffix(b.invoice_no);
+    if (aNo !== null && bNo !== null && aNo !== bNo) return bNo - aNo;
+    return String(b.invoice_no || "").localeCompare(String(a.invoice_no || ""), undefined, { numeric: true, sensitivity: "base" });
+  }
+
   async function loadDraftInvoices() {
     const data = await fetchAllRows(() => client.from("invoices")
       .select("id,invoice_no,invoice_type,invoice_date,subtotal,tax_amount,total_amount,status,parties(name,phone)")
       .eq("owner_id", businessOwnerId).in("status", ["draft","posted"])
       .order("invoice_date", { ascending: false }));
-    const renderRegister = (rows, type) => rows.length ? rows.map(row => {
+    const renderRegister = (rows, type) => rows.length ? [...rows].sort(compareInvoiceRegisterRows).map(row => {
       const permission = type === "sale" ? "sales" : "purchase";
       const canEdit = hasPermission(permission);
       const openButton = `<button class="table-action" data-open-invoice="${row.id}" data-invoice-status="${row.status}" data-invoice-type="${row.invoice_type}">${canEdit ? "Open / Edit" : "Open Bill"}</button> `;
