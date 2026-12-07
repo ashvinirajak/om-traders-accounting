@@ -1788,7 +1788,7 @@
     const target = event.target;
     const typing = target instanceof HTMLElement &&
       (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    if (typing) return;
+    if (typing && !((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") && !(event.altKey && event.key.toLowerCase() === "g")) return;
 
     const key = event.key.toLowerCase();
     const can = (permission) => currentRole === "admin" || currentPermissions[permission] === true;
@@ -1840,7 +1840,7 @@
     switch (key) {
       case "f1": event.preventDefault(); $("shortcutHelpDialog")?.showModal(); break;
       case "f2": event.preventDefault(); go("billing", "invoiceDate"); break;
-      case "f3": event.preventDefault(); go("setupNotice", "businessName"); break;
+      case "f3": event.preventDefault(); go("dashboardPage", "businessName"); break;
       case "f7": if (can("vouchers")) { event.preventDefault(); go("voucherBook", "accountingVoucherNo"); } break;
       case "f8": event.preventDefault(); chooseInvoice("sale"); break;
       case "f9": event.preventDefault(); chooseInvoice("purchase"); break;
