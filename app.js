@@ -468,7 +468,12 @@
         : openButton + `<button class="table-action" data-print-invoice="${row.id}">Print</button> ${type === "sale" ? `<button class="table-action" data-share-invoice="${row.id}">WhatsApp Details</button>` : ""}`;
       return `<tr><td><strong>${escapeHtml(row.invoice_no)}</strong></td><td>${escapeHtml(row.invoice_date)}</td><td>${escapeHtml(row.parties?.name || "—")}</td><td>${money(row.subtotal)}</td><td>${money(row.tax_amount)}</td><td>${money(row.total_amount)}</td><td>${row.status === "draft" ? "Draft" : "Posted"}</td><td>${actions}</td></tr>`;
     }).join("") : '<tr><td colspan="8">अभी कोई रिकॉर्ड नहीं है।</td></tr>';
-    $("salesRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "sale"), "sale");
+    const salesRows = (data || []).filter(row => row.invoice_type === "sale");
+    const postedSalesRows = salesRows.filter(row => row.status === "posted");
+    const postedSalesTotal = postedSalesRows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+    $("salesRegisterTotal").textContent = money(postedSalesTotal);
+    $("salesRegisterCount").textContent = postedSalesRows.length.toLocaleString("en-IN");
+    $("salesRegisterRows").innerHTML = renderRegister(salesRows, "sale");
     $("purchaseRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "purchase"), "purchase");
 
     // Bind edit actions directly to freshly-rendered buttons. This avoids relying
