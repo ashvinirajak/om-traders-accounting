@@ -1794,6 +1794,9 @@
     try { await refreshMasters(); } catch (e) { setMessage("productMessage", e.message, true); }
   });
 
+  // D → A → L opens Sales Register; D → A → P opens Purchase Register.
+  let registerShortcutSequence = "";
+
   // Tally-style keyboard navigation. Never steal keys while the user is typing.
   document.addEventListener("keydown", (event) => {
     if ($("appView").classList.contains("hidden")) return;
@@ -1849,6 +1852,21 @@
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
+    if (key === "d") {
+      registerShortcutSequence = "d";
+    } else if (registerShortcutSequence === "d" && key === "a") {
+      registerShortcutSequence = "da";
+      return;
+    } else if (registerShortcutSequence === "da" && key === "l") {
+      registerShortcutSequence = "";
+      event.preventDefault(); go("salesRegister"); return;
+    } else if (registerShortcutSequence === "da" && key === "p") {
+      registerShortcutSequence = "";
+      event.preventDefault(); go("purchaseRegister"); return;
+    } else {
+      registerShortcutSequence = "";
+    }
+
     switch (key) {
       case "f1": event.preventDefault(); $("shortcutHelpDialog")?.showModal(); break;
       case "f2": event.preventDefault(); go("billing", "invoiceDate"); break;
@@ -1878,6 +1896,8 @@
       employeeManagement: currentRole === "admin" && currentUser?.id === businessOwnerId,
       masters: hasPermission("parties") || hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
       billing: hasPermission("sales") || hasPermission("purchase"),
+      salesRegister: hasPermission("sales"),
+      purchaseRegister: hasPermission("purchase"),
       accounts: hasPermission("sales") || hasPermission("purchase"),
       voucherBook: hasPermission("vouchers"),
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
@@ -1963,6 +1983,8 @@
     ["Dashboard","dashboardPage","Business overview • Stock counts"],
     ["Masters","masters","Parties • Products • Stock"],
     ["Sales / Purchase","billing","Invoices • Sales Register • Purchase Register"],
+    ["Sales Register","salesRegister","All Sales Bills • Open / Edit / Print"],
+    ["Purchase Register","purchaseRegister","All Purchase Bills • Open / Edit / Print"],
     ["A/C Vouchers","voucherBook","Journal • Contra • Payment • Receipt"],
     ["Banking","accounts","Payments • Receipts • Outstanding"],
     ["Ledgers","ledger","Party ledger • Balances"],
