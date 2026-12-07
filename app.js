@@ -473,8 +473,13 @@
     const postedSalesTotal = postedSalesRows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
     $("salesRegisterTotal").textContent = money(postedSalesTotal);
     $("salesRegisterCount").textContent = postedSalesRows.length.toLocaleString("en-IN");
+    const purchaseRows = (data || []).filter(row => row.invoice_type === "purchase");
+    const postedPurchaseRows = purchaseRows.filter(row => row.status === "posted");
+    const postedPurchaseTotal = postedPurchaseRows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+    $("purchaseRegisterTotal").textContent = money(postedPurchaseTotal);
+    $("purchaseRegisterCount").textContent = postedPurchaseRows.length.toLocaleString("en-IN");
     $("salesRegisterRows").innerHTML = renderRegister(salesRows, "sale");
-    $("purchaseRegisterRows").innerHTML = renderRegister((data || []).filter(row => row.invoice_type === "purchase"), "purchase");
+    $("purchaseRegisterRows").innerHTML = renderRegister(purchaseRows, "purchase");
 
     // Bind edit actions directly to freshly-rendered buttons. This avoids relying
     // on delegated bubbling from a dynamically replaced table body in WebView.
