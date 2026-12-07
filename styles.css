@@ -305,3 +305,5 @@ th{background:#eaf4f5;color:#285366}
 
 /* Keep the centered main menu visible even while Gateway is the active page. */
 #appView.page-mode.gateway-mode>.tally-menu{display:flex!important}
+
+.stock-register-table table{min-width:1050px}

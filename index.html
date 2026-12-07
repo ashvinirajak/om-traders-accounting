@@ -43,7 +43,7 @@
         <div class="topbar-actions"><button id="appRefreshButton" class="secondary" type="button" aria-label="Refresh app" title="App Refresh">↻ Refresh</button><button id="logoutButton" class="secondary" type="button">Logout</button></div>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#salesRegister">Sales Register</a><a href="#purchaseRegister">Purchase Register</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#salesRegister">Sales Register</a><a href="#purchaseRegister">Purchase Register</a><a href="#stockRegister">Stock Register</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
       <dialog id="goToDialog" class="go-to-dialog" aria-labelledby="goToTitle">
         <div class="go-to-heading"><h2 id="goToTitle">Go To</h2><button id="goToClose" class="secondary" type="button" aria-label="Close Go To">Close</button></div>
         <label for="goToSearch">किस मॉड्यूल में जाना है?</label>
@@ -58,6 +58,7 @@
           <tr><td><kbd>F1</kbd></td><td>Shortcut Help</td></tr>
           <tr><td><kbd>D</kbd> → <kbd>A</kbd> → <kbd>L</kbd></td><td>Sales Register</td></tr>
           <tr><td><kbd>D</kbd> → <kbd>A</kbd> → <kbd>P</kbd></td><td>Purchase Register</td></tr>
+          <tr><td><kbd>D</kbd> → <kbd>A</kbd> → <kbd>S</kbd></td><td>Stock Register</td></tr>
           <tr><td><kbd>F2</kbd></td><td>Sales / Purchase Date</td></tr>
           <tr><td><kbd>F3</kbd></td><td>Company Profile</td></tr>
           <tr><td><kbd>F4</kbd></td><td>New Party / Product</td></tr>
@@ -258,6 +259,25 @@
         <article class="panel">
           <div class="panel-heading"><h3>Purchase Register</h3><span class="hint">सभी Purchase Bills • Draft / Posted • Edit / Correct / Print</span></div>
           <div class="table-wrap"><table><thead><tr><th>Bill No.</th><th>Date</th><th>Supplier</th><th>Taxable ₹</th><th>GST ₹</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="purchaseRegisterRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
+        </article>
+      </section>
+
+      <section class="workspace" id="stockRegister">
+        <div class="section-heading"><div><p class="eyebrow">INVENTORY</p><h2>Stock Register</h2></div><span class="muted">D → A → S</span></div>
+        <div class="stats-grid stock-summary-grid">
+          <article class="stat-card"><span>Total Items</span><strong id="stockRegisterItemCount">0</strong><small>Registered products</small></article>
+          <article class="stat-card"><span>Total Stock Value</span><strong id="stockRegisterValue">₹0.00</strong><small>Closing quantity × purchase rate</small></article>
+          <article class="stat-card"><span>Low Stock Items</span><strong id="stockRegisterLowCount">0</strong><small>At or below reorder level</small></article>
+          <article class="stat-card"><span>Out of Stock</span><strong id="stockRegisterOutCount">0</strong><small>Zero or negative quantity</small></article>
+        </div>
+        <article class="panel">
+          <div class="panel-heading"><div><h3>Item-wise Stock Position</h3><p class="hint">Opening stock + posted purchases − posted sales ± adjustments = current stock</p></div><input id="stockRegisterSearch" class="search" type="search" placeholder="Item / Code खोजें…"></div>
+          <div class="table-wrap stock-register-table"><table><thead><tr><th>S.No.</th><th>Item Name</th><th>Item Code</th><th>Opening Qty</th><th>Purchase In</th><th>Sales Out</th><th>Closing Qty</th><th>Purchase Rate ₹</th><th>Stock Value ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="stockRegisterRows"><tr><td colspan="11">Loading…</td></tr></tbody></table></div>
+          <p id="stockRegisterMessage" class="hint" role="status">Stock movement totals posted entries से बनेंगे।</p>
+        </article>
+        <article class="panel low-stock-panel">
+          <div class="panel-heading"><h3>Reorder / Low Stock</h3><span class="hint">सबसे कम उपलब्ध stock पहले</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Item</th><th>Available Qty</th><th>Reorder Level</th><th>Status</th></tr></thead><tbody id="stockRegisterLowRows"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
         </article>
       </section>
 
