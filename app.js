@@ -1995,7 +1995,7 @@
   goToResults?.addEventListener("click",event=>{
     const button=event.target.closest("[data-go-to-target]");if(!button)return;
     const section=$(button.dataset.goToTarget);if(!section||section.hidden)return;
-    goToDialog.close();section.scrollIntoView({behavior:"smooth",block:"start"});
+    goToDialog.close();showPage(section.id);
   });
   document.addEventListener("keydown",event=>{
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){
