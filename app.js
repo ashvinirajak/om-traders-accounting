@@ -212,6 +212,7 @@
     }
     productsCache = productRows || [];
     renderProducts();
+    await loadStockRegisterMovementTotals();
     const historyProduct = $("stockHistoryProduct");
     if (historyProduct) {
       const selected = historyProduct.value;
@@ -242,6 +243,42 @@
     }).join("")
       : '<tr><td colspan="5">कोई Product नहीं मिला।</td></tr>';
     renderStockSummary();
+    renderStockRegister();
+  }
+  function renderStockRegister() {
+    const body = $("stockRegisterRows");
+    if (!body) return;
+    const term = String($("stockRegisterSearch")?.value || "").trim().toLowerCase();
+    const rows = productsCache.filter(p => [p.name,p.sku,p.unit].some(v => String(v || "").toLowerCase().includes(term)));
+    body.innerHTML = rows.length ? rows.map((p,index) => {
+      const opening=Number(p.opening_stock||0), movement=stockRegisterMovementTotals[p.id]||{purchase:0,sale:0};
+      const closing=Number(p.current_stock??opening), rate=Number(p.purchase_rate||0), value=Math.max(0,closing)*rate;
+      const threshold=Number(p.reorder_level??5), status=closing<=0?"Out of stock":closing<=threshold?"Reorder":"In stock";
+      const statusClass=closing<=0?"empty":closing<=threshold?"low":"healthy";
+      return '<tr><td>'+(index+1)+'</td><td><strong>'+escapeHtml(p.name)+'</strong><small class="cell-sub">'+escapeHtml(p.unit||"")+'</small></td><td>'+escapeHtml(p.sku||"—")+'</td><td>'+opening.toLocaleString("en-IN")+'</td><td class="stock-quantity in">+'+movement.purchase.toLocaleString("en-IN")+'</td><td class="stock-quantity out">−'+movement.sale.toLocaleString("en-IN")+'</td><td><strong>'+closing.toLocaleString("en-IN")+'</strong></td><td>'+money(rate)+'</td><td><strong>'+money(value)+'</strong></td><td><span class="stock-status '+statusClass+'">'+status+'</span></td><td>'+(hasPermission("stock")?'<button class="table-action" data-edit-product="'+p.id+'">Edit</button>':"—")+'</td></tr>';
+    }).join(""):'<tr><td colspan="11">कोई Product नहीं मिला।</td></tr>';
+    const lowItems=productsCache.filter(p=>Number(p.current_stock??p.opening_stock??0)<=Number(p.reorder_level??5)).sort((a,b)=>Number(a.current_stock??a.opening_stock??0)-Number(b.current_stock??b.opening_stock??0));
+    $("stockRegisterItemCount").textContent=productsCache.length.toLocaleString("en-IN");
+    $("stockRegisterValue").textContent=$("stockValue").textContent;
+    $("stockRegisterLowCount").textContent=lowItems.length.toLocaleString("en-IN");
+    $("stockRegisterOutCount").textContent=productsCache.filter(p=>Number(p.current_stock??p.opening_stock??0)<=0).length.toLocaleString("en-IN");
+    $("stockRegisterLowRows").innerHTML=lowItems.length?lowItems.map(p=>'<tr><td>'+escapeHtml(p.name)+'</td><td>'+Number(p.current_stock??p.opening_stock??0).toLocaleString("en-IN")+' '+escapeHtml(p.unit||"")+'</td><td>'+Number(p.reorder_level??5).toLocaleString("en-IN")+' '+escapeHtml(p.unit||"")+'</td><td><span class="stock-status '+(Number(p.current_stock??p.opening_stock??0)<=0?"empty":"low")+'">'+(Number(p.current_stock??p.opening_stock??0)<=0?"Out of stock":"Reorder")+'</span></td></tr>').join(""):'<tr><td colspan="4">कोई Low Stock item नहीं है।</td></tr>';
+  }
+  let stockRegisterMovementTotals = {};
+  async function loadStockRegisterMovementTotals() {
+    if(!client||!businessOwnerId||(!hasPermission("stock")&&!hasPermission("sales")&&!hasPermission("purchase")))return;
+    try {
+      const rows=await fetchAllRows(()=>client.from("stock_movements").select("product_id,movement_type,quantity").eq("owner_id",businessOwnerId));
+      stockRegisterMovementTotals={};
+      (rows||[]).forEach(row=>{
+        const item=stockRegisterMovementTotals[row.product_id]||={purchase:0,sale:0};
+        const quantity=Number(row.quantity||0);
+        if(row.movement_type==="purchase")item.purchase+=quantity;
+        else if(row.movement_type==="sale")item.sale+=quantity;
+      });
+      renderStockRegister();
+      $("stockRegisterMessage").textContent="Purchase In और Sales Out केवल posted stock movements से हैं। Manual adjustments Closing Qty में शामिल हैं।";
+    } catch(error){$("stockRegisterMessage").textContent="Movement totals उपलब्ध नहीं: "+(error?.message||error);}
   }
   function renderStockSummary() {
     const total = productsCache.length;
@@ -1766,6 +1803,23 @@
     const p=productsCache.find(x=>x.id===$("stockAdjustmentProduct").value);
     $("stockAdjustmentCurrent").textContent=p?"Current Stock: "+Number(p.current_stock ?? p.opening_stock ?? 0).toLocaleString("en-IN")+" "+(p.unit||""):"Product चुनें — current stock यहाँ दिखेगा।";
   });
+  $("stockRegisterSearch")?.addEventListener("input", () => renderStockRegister());
+  $("stockRegisterRows")?.addEventListener("click", event => {
+    const button=event.target.closest("[data-edit-product]");
+    if(!button||!hasPermission("stock"))return;
+    const p=productsCache.find(item=>item.id===button.dataset.editProduct);
+    if(!p)return;
+    editingProductId=p.id;
+    $("productName").value=p.name||"";$("productSku").value=p.sku||"";$("productUnit").value=p.unit||"Pcs";
+    $("productHsn").value=p.hsn_code||"";$("productGst").value=Number(p.gst_percent||0);
+    $("productPurchase").value=Number(p.purchase_rate||0);$("productSale").value=Number(p.sale_rate||0);
+    $("productStock").value=Number(p.current_stock??p.opening_stock??0);$("productStock").disabled=true;
+    $("productReorderLevel").value=Number(p.reorder_level??5);
+    $("productForm").querySelector('button[type="submit"]').textContent="Update Product";
+    $("productForm").querySelector('[data-cancel-master-edit="product"]').hidden=false;
+    setMessage("productMessage","Product Edit mode में है। Stock quantity को सुरक्षित रखने के लिए यहाँ नहीं बदला जा सकता।");
+    showPage("masters");$("productForm").scrollIntoView({behavior:"smooth",block:"center"});
+  });
   $("stockHistoryRefresh").addEventListener("click", () => loadStockMovementHistory());
   $("stockHistoryProduct").addEventListener("change", () => loadStockMovementHistory());
   $("stockHistoryFrom").addEventListener("change", () => loadStockMovementHistory());
@@ -1873,6 +1927,9 @@
     } else if (registerShortcutSequence === "da" && key === "p") {
       registerShortcutSequence = "";
       event.preventDefault(); go("purchaseRegister"); return;
+    } else if (registerShortcutSequence === "da" && key === "s") {
+      registerShortcutSequence = "";
+      if (can("stock") || can("sales") || can("purchase")) { event.preventDefault(); go("stockRegister"); return; }
     } else {
       registerShortcutSequence = "";
     }
@@ -1908,6 +1965,7 @@
       billing: hasPermission("sales") || hasPermission("purchase"),
       salesRegister: hasPermission("sales"),
       purchaseRegister: hasPermission("purchase"),
+      stockRegister: hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
       accounts: hasPermission("sales") || hasPermission("purchase"),
       voucherBook: hasPermission("vouchers"),
       ledger: hasPermission("reports") && (hasPermission("parties") || hasPermission("sales") || hasPermission("purchase")),
@@ -1995,6 +2053,7 @@
     ["Sales / Purchase","billing","Invoices • Sales Register • Purchase Register"],
     ["Sales Register","salesRegister","All Sales Bills • Open / Edit / Print"],
     ["Purchase Register","purchaseRegister","All Purchase Bills • Open / Edit / Print"],
+    ["Stock Register","stockRegister","Item-wise opening, purchase, sales and closing stock"],
     ["A/C Vouchers","voucherBook","Journal • Contra • Payment • Receipt"],
     ["Banking","accounts","Payments • Receipts • Outstanding"],
     ["Ledgers","ledger","Party ledger • Balances"],
