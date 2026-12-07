@@ -1788,7 +1788,7 @@
     const target = event.target;
     const typing = target instanceof HTMLElement &&
       (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    if (typing) return;
+    if (typing && !((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") && !(event.altKey && event.key.toLowerCase() === "g")) return;
 
     const key = event.key.toLowerCase();
     const can = (permission) => currentRole === "admin" || currentPermissions[permission] === true;
@@ -1813,16 +1813,34 @@
       go("accounts", "transactionAmount");
     };
 
+    if (event.key === "Escape") {
+      const openDialog = document.querySelector("#appView dialog[open]");
+      if (openDialog) return; // Let the browser close the active dialog first.
+      event.preventDefault(); go("gateway"); return;
+    }
+    if ((event.ctrlKey || event.metaKey) && key === "s") {
+      event.preventDefault();
+      const activeForm = target instanceof HTMLElement ? target.closest("form") : null;
+      if (activeForm && !activeForm.hidden) activeForm.requestSubmit();
+      else if (can("sales") || can("purchase")) go("billing", "invoiceNumber");
+      return;
+    }
+    if (event.altKey && key === "g") {
+      event.preventDefault();
+      const launcher = $("goToDialog");
+      if (launcher && !launcher.open) { launcher.showModal(); $("goToSearch")?.focus(); }
+      return;
+    }
     if (event.altKey && key === "l") {
       if (!can("reports")) return;
-      event.preventDefault();
-      go("ledger", "ledgerParty");
-      return;
+      event.preventDefault(); go("ledger", "ledgerParty"); return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     switch (key) {
-      case "escape": event.preventDefault(); go("gateway"); break;
+      case "f1": event.preventDefault(); $("shortcutHelpDialog")?.showModal(); break;
+      case "f2": event.preventDefault(); go("billing", "invoiceDate"); break;
+      case "f3": event.preventDefault(); go("dashboardPage", "businessName"); break;
       case "f7": if (can("vouchers")) { event.preventDefault(); go("voucherBook", "accountingVoucherNo"); } break;
       case "f8": event.preventDefault(); chooseInvoice("sale"); break;
       case "f9": event.preventDefault(); chooseInvoice("purchase"); break;
@@ -1921,6 +1939,8 @@
   gstQuickInputs.forEach(id => $(id)?.addEventListener("change",updateQuickGst));
   updateQuickGst();
 
+
+  document.querySelector("[data-close-shortcuts]")?.addEventListener("click",()=>$("shortcutHelpDialog")?.close());
 
   // Tally-style Go To launcher: only show modules available to the signed-in role.
   const goToDialog = $("goToDialog");
