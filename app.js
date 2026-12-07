@@ -379,6 +379,7 @@
         const gst = row.querySelector(".line-gst");
         if (!product || !quantity || !rate || !gst) throw new Error("Product line के कुछ फ़ील्ड लोड नहीं हुए। पेज Refresh करके फिर कोशिश करें।");
         product.value = item.product_id || "";
+        row.querySelector(".line-hsn").value = productsCache.find(p => p.id === product.value)?.hsn_code || "";
         quantity.value = item.quantity;
         rate.value = item.rate;
         gst.value = item.gst_percent;
@@ -411,6 +412,7 @@
     (invoice.invoice_items || []).forEach(item => {
       const row = addInvoiceLine();
       row.querySelector(".line-product").value = item.product_id || "";
+      row.querySelector(".line-hsn").value = productsCache.find(p => p.id === item.product_id)?.hsn_code || "";
       row.querySelector(".line-qty").value = item.quantity;
       row.querySelector(".line-rate").value = item.rate;
       row.querySelector(".line-gst").value = item.gst_percent;
@@ -1372,9 +1374,9 @@
   function addInvoiceLine() {
     const row=document.createElement('div'); row.className='invoice-line form-row';
     const options='<option value="">Product चुनें</option>'+productsCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join('');
-    row.innerHTML='<div><label>Product *</label><select class="line-product" required>'+options+'</select></div><div><label>Quantity *</label><input class="line-qty" type="number" min="0.001" step="0.001" value="1" required></div><div><label>Rate (₹) *</label><input class="line-rate" type="number" min="0" step="0.01" value="0" required></div><div><label>GST %</label><input class="line-gst" type="number" min="0" max="100" step="0.01" value="0" required></div><div><label>&nbsp;</label><button type="button" class="table-action remove-line">हटाएँ</button></div>';
+    row.innerHTML='<div><label>Product *</label><select class="line-product" required>'+options+'</select></div><div><label>HSN Code</label><input class="line-hsn" type="text" maxlength="20" readonly placeholder="Product चुनें"></div><div><label>Quantity *</label><input class="line-qty" type="number" min="0.001" step="0.001" value="1" required></div><div><label>Rate (₹) *</label><input class="line-rate" type="number" min="0" step="0.01" value="0" required></div><div><label>GST %</label><input class="line-gst" type="number" min="0" max="100" step="0.01" value="0" required></div><div><label>&nbsp;</label><button type="button" class="table-action remove-line">हटाएँ</button></div>';
     $('invoiceLines').appendChild(row);
-    row.querySelector('.line-product').addEventListener('change',()=>{const p=productsCache.find(x=>x.id===row.querySelector('.line-product').value);if(p){row.querySelector('.line-rate').value=$('invoiceType').value==='sale'?Number(p.sale_rate||0):Number(p.purchase_rate||0);row.querySelector('.line-gst').value=Number(p.gst_percent||0);}invoiceAmounts();});
+    row.querySelector('.line-product').addEventListener('change',()=>{const p=productsCache.find(x=>x.id===row.querySelector('.line-product').value);row.querySelector('.line-hsn').value=p?.hsn_code||'';if(p){row.querySelector('.line-rate').value=$('invoiceType').value==='sale'?Number(p.sale_rate||0):Number(p.purchase_rate||0);row.querySelector('.line-gst').value=Number(p.gst_percent||0);}invoiceAmounts();});
     row.querySelectorAll('input').forEach(el=>el.addEventListener('input',invoiceAmounts));
     row.querySelector('.remove-line').addEventListener('click',()=>{if($('invoiceLines').querySelectorAll('.invoice-line').length===1)return alert('कम से कम एक Product लाइन जरूरी है।');row.remove();invoiceAmounts();});
     invoiceAmounts();
