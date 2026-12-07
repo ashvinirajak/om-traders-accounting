@@ -228,3 +228,80 @@ html:has(#appView.page-mode),body:has(#appView.page-mode){height:100%;overflow:h
 .go-to-results button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e0e6ec;border-radius:7px;background:#f7f9fb;color:#20384d;text-align:left;font:inherit;cursor:pointer}
 .go-to-results button:hover,.go-to-results button:focus{outline:2px solid #2868b4;background:#eaf3fc}
 .go-to-results small{color:#718398;font-size:11px}
+
+
+/* LekhaNova signature home refresh — midnight navy, electric teal and warm amber */
+:root{
+  --ln-ink:#101d32;
+  --ln-navy:#142844;
+  --ln-blue:#1c4168;
+  --ln-teal:#16b8a6;
+  --ln-aqua:#dff8f4;
+  --ln-amber:#ffbd59;
+  --ln-paper:#f3f7fa;
+  --ln-line:#d5e1e9;
+}
+body{background:linear-gradient(145deg,#e9f1f5 0%,#f6f8fb 48%,#e8f5f3 100%);color:var(--ln-ink)}
+.shell{width:min(1540px,calc(100% - 28px));padding:12px 0 30px}
+.topbar{background:linear-gradient(100deg,#10223b,#1a3c5e 68%,#116e70);border-bottom:3px solid var(--ln-teal);padding:11px 16px}
+.brand-mark,.brand-mark.small{background:linear-gradient(145deg,var(--ln-teal),#087f88);color:#fff;border-radius:10px;box-shadow:0 5px 14px #071e3340}
+.brand-lockup strong{font-size:18px;letter-spacing:.3px}
+.topbar-actions .secondary{background:#e8f7f5;color:#123b4b;border:1px solid #9adbd2}
+.tally-menu{
+  display:flex!important;justify-content:center;align-items:center;flex-wrap:nowrap;
+  background:linear-gradient(90deg,#0c1b2e,#152e4a 55%,#0e5558);
+  border-bottom:3px solid var(--ln-teal);box-shadow:0 5px 16px #122b4218;
+}
+.tally-menu a{padding:12px clamp(9px,1.15vw,17px);font-size:12px;letter-spacing:.1px;border-right:1px solid #ffffff20}
+.tally-menu a:hover,.tally-menu a:focus,.tally-menu a.active{background:var(--ln-teal);color:#062b31}
+.tally-gateway-screen{background:var(--ln-paper);border:1px solid #c8d8e2;box-shadow:0 12px 30px #18364c12;min-height:calc(100dvh - 120px)}
+.tally-bluebar{background:linear-gradient(105deg,#142844,#1c496b 62%,#087f83);border-bottom:3px solid var(--ln-teal);padding:12px 18px}
+.tally-product strong{font-size:24px;letter-spacing:.2px}
+.tally-product span{color:#bdece5}
+.tally-top-actions .tally-go{background:var(--ln-amber);border:1px solid #f0a83b;color:#3d2a0c;border-radius:5px}
+.tally-top-actions a:hover{color:var(--ln-amber)}
+.tally-gateway-body{background:linear-gradient(115deg,#f6fafc,#edf5f7);grid-template-columns:minmax(245px,.9fr) minmax(420px,1.15fr) 145px}
+.tally-company-pane{background:#f8fbfc;border-right:1px solid var(--ln-line);padding:34px 22px}
+.tally-period span,.tally-list-head{color:#0c8885}
+.tally-company-list{margin-top:28px}
+.tally-list-head{border-top:2px solid var(--ln-teal);border-bottom:1px solid var(--ln-line)}
+.tally-company-row{background:#e8f7f5;border-left:3px solid var(--ln-teal);margin-top:4px;border-radius:0 6px 6px 0}
+.tally-menu-area{padding:24px}
+.tally-menu-card{width:min(100%,430px);background:#fff;border:1px solid #b9d9d8;border-radius:12px;overflow:hidden;box-shadow:0 14px 35px #153c5018}
+.tally-menu-card>h2{background:linear-gradient(90deg,#12304e,#087f83);padding:13px;color:#fff;font-size:16px;letter-spacing:.25px}
+.tally-menu-content{padding:17px 0 15px;gap:12px}
+.tally-menu-section{padding:0 12px}
+.tally-menu-section>span{color:#0b8e88;font-size:10px}
+.tally-menu-section>a{max-width:100%;padding:5px 12px;border-radius:5px;color:#193a55;font-size:13px}
+.tally-menu-section>a:hover,.tally-menu-section>a:focus,.tally-menu-section>a.tally-selected{background:#dff8f4;color:#075d5d;outline:1px solid #a5e5dc}
+.tally-menu-section>a.gateway-stock-shortcut{font-weight:800;color:#087c78}
+.tally-function-pane{background:#e7f2f5;border-left:1px solid #c8dbe2;padding:12px 8px}
+.tally-function-pane>a{background:#f8fcfd;border:1px solid #cbdde4;border-radius:5px;color:#1a4658;padding:8px 6px}
+.tally-function-pane>a:hover{background:#dff8f4;border-color:#74cfc3}
+.tally-function-pane kbd{background:#fff;border:1px solid #b6d5d5;border-radius:4px;color:#087b78}
+.section-heading{background:linear-gradient(90deg,#e1f3f1,#edf4f8);border-color:#c4dfdc;border-left:4px solid var(--ln-teal)}
+.stat-card{border-top:3px solid var(--ln-teal);background:#fff}
+.stat-card:nth-child(2){border-top-color:#f2b24d}
+.stat-card:nth-child(3){border-top-color:#638fca}
+.stat-card:nth-child(4){border-top-color:#8a78c5}
+.panel,.notice{border-color:#d5e1e9;box-shadow:0 5px 18px #17364a0a}
+.primary{background:linear-gradient(100deg,#087f83,#13a99b);border:0;border-radius:6px}
+.primary:hover{background:linear-gradient(100deg,#076b70,#0d8f86)}
+.secondary{border-radius:6px}
+th{background:#eaf4f5;color:#285366}
+@media(max-width:900px){
+ .tally-gateway-body{grid-template-columns:minmax(185px,.85fr) minmax(300px,1.15fr) 105px}
+ .tally-company-pane{padding:22px 12px}
+}
+@media(max-width:650px){
+ .shell{width:100%;padding:0}
+ .tally-menu{justify-content:flex-start}
+ .tally-gateway-body{grid-template-columns:1fr}
+ .tally-company-pane{order:1}
+ .tally-menu-area{order:2;padding:14px 10px}
+ .tally-function-pane{order:3}
+ .tally-menu-card{max-width:430px}
+}
+
+/* Keep the centered main menu visible even while Gateway is the active page. */
+#appView.page-mode.gateway-mode>.tally-menu{display:flex!important}
