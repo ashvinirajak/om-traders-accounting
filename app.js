@@ -444,7 +444,7 @@
     const dateOrder = String(b.invoice_date || "").localeCompare(String(a.invoice_date || ""));
     if (dateOrder) return dateOrder;
     const suffix = value => {
-      const match = String(value || "").match(/(\\d+)$/);
+      const match = String(value || "").match(/(\d+)$/);
       return match ? Number(match[1]) : null;
     };
     const aNo = suffix(a.invoice_no), bNo = suffix(b.invoice_no);
