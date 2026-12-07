@@ -43,7 +43,7 @@
         <div class="topbar-actions"><button id="appRefreshButton" class="secondary" type="button" aria-label="Refresh app" title="App Refresh">↻ Refresh</button><button id="logoutButton" class="secondary" type="button">Logout</button></div>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#salesRegister">Sales Register</a><a href="#purchaseRegister">Purchase Register</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
       <dialog id="goToDialog" class="go-to-dialog" aria-labelledby="goToTitle">
         <div class="go-to-heading"><h2 id="goToTitle">Go To</h2><button id="goToClose" class="secondary" type="button" aria-label="Close Go To">Close</button></div>
         <label for="goToSearch">किस मॉड्यूल में जाना है?</label>
@@ -56,6 +56,8 @@
         <div class="go-to-heading"><h2 id="shortcutHelpTitle">Keyboard Shortcuts</h2><button class="secondary" type="button" data-close-shortcuts>Close</button></div>
         <div class="table-wrap"><table><thead><tr><th>Key</th><th>काम</th></tr></thead><tbody>
           <tr><td><kbd>F1</kbd></td><td>Shortcut Help</td></tr>
+          <tr><td><kbd>D</kbd> → <kbd>A</kbd> → <kbd>L</kbd></td><td>Sales Register</td></tr>
+          <tr><td><kbd>D</kbd> → <kbd>A</kbd> → <kbd>P</kbd></td><td>Purchase Register</td></tr>
           <tr><td><kbd>F2</kbd></td><td>Sales / Purchase Date</td></tr>
           <tr><td><kbd>F3</kbd></td><td>Company Profile</td></tr>
           <tr><td><kbd>F4</kbd></td><td>New Party / Product</td></tr>
@@ -233,10 +235,18 @@
             <p class="hint">Discount taxable value से घटाकर GST calculate होगा। GSTIN के State Code match होने पर CGST + SGST, अलग होने पर IGST दिखेगा; GSTIN न होने पर tax split verified नहीं माना जाएगा। Discount Subtotal से अधिक नहीं हो सकता। Draft को Post करने से पहले जाँचें; Posting के समय stock validation होगा।</p>
           </form>
         </article>
+        </section>
+
+      <section class="workspace" id="salesRegister">
+        <div class="section-heading"><div><p class="eyebrow">SALES</p><h2>Sales Register</h2></div><span class="muted">D → A → L</span></div>
         <article class="panel">
           <div class="panel-heading"><h3>Sales Register</h3><span class="hint">सभी Sales Bills • Draft / Posted • Edit / Correct / Print</span></div>
           <div class="table-wrap"><table><thead><tr><th>Invoice No.</th><th>Date</th><th>Customer</th><th>Taxable ₹</th><th>GST ₹</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="salesRegisterRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
         </article>
+      </section>
+
+      <section class="workspace" id="purchaseRegister">
+        <div class="section-heading"><div><p class="eyebrow">PURCHASE</p><h2>Purchase Register</h2></div><span class="muted">D → A → P</span></div>
         <article class="panel">
           <div class="panel-heading"><h3>Purchase Register</h3><span class="hint">सभी Purchase Bills • Draft / Posted • Edit / Correct / Print</span></div>
           <div class="table-wrap"><table><thead><tr><th>Bill No.</th><th>Date</th><th>Supplier</th><th>Taxable ₹</th><th>GST ₹</th><th>Total ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="purchaseRegisterRows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
