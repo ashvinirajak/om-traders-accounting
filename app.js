@@ -259,6 +259,8 @@
     }).join(""):'<tr><td colspan="11">कोई Product नहीं मिला।</td></tr>';
     const lowItems=productsCache.filter(p=>Number(p.current_stock??p.opening_stock??0)<=Number(p.reorder_level??5)).sort((a,b)=>Number(a.current_stock??a.opening_stock??0)-Number(b.current_stock??b.opening_stock??0));
     $("stockRegisterItemCount").textContent=productsCache.length.toLocaleString("en-IN");
+    const totalClosingQty=productsCache.reduce((sum,p)=>sum+Number(p.current_stock??p.opening_stock??0),0);
+    $("stockRegisterClosingQty").textContent=totalClosingQty.toLocaleString("en-IN");
     $("stockRegisterValue").textContent=$("stockValue").textContent;
     $("stockRegisterLowCount").textContent=lowItems.length.toLocaleString("en-IN");
     $("stockRegisterOutCount").textContent=productsCache.filter(p=>Number(p.current_stock??p.opening_stock??0)<=0).length.toLocaleString("en-IN");
