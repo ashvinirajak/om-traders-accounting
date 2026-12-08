@@ -1044,7 +1044,7 @@
 
   // Payroll is restricted to the business owner because compensation data is confidential.
   let payrollEmployeesCache=[], payrollItemsCache=[], currentPayrollRun=null, editingPayrollEmployeeId=null;
-  const payrollToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";};
+  const payrollToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");};
   async function loadPayroll(){
     if(currentRole!=="admin"||currentUser?.id!==businessOwnerId)return;
     if(!$("payrollMonth").value)$("payrollMonth").value=payrollToday();
@@ -1100,7 +1100,7 @@
     if(!currentPayrollRun)throw Error("पहले Payroll Run खोलें।");
     for(const row of [...$("payrollRows").querySelectorAll("[data-payroll-row]")].filter(r=>r.dataset.status!=="paid")){
       calcPayrollRow(row);const val=k=>Math.max(0,Number(row.querySelector('[data-deduction="'+k+'"]').value||0));
-      const payload={paid_days:Math.min(Number(currentPayrollRun.working_days),Math.max(0,Number(row.querySelector("[data-paid-days]").value||0))),basic_amount:Number(row.dataset.basicPay),hra_amount:Number(row.dataset.hraPay),allowances_amount:Number(row.dataset.allowPay),pf_deduction:val("pf"),esi_deduction:val("esi"),professional_tax:val("pt"),tds_deduction:val("tds"),other_deduction:val("other"),net_salary:Number(row.dataset.netPay),payment_mode:row.querySelector("[data-payment-mode]").value};
+      const payload={paid_days:Math.min(Number($("payrollWorkingDays").value||currentPayrollRun.working_days),Math.max(0,Number(row.querySelector("[data-paid-days]").value||0))),basic_amount:Number(row.dataset.basicPay),hra_amount:Number(row.dataset.hraPay),allowances_amount:Number(row.dataset.allowPay),pf_deduction:val("pf"),esi_deduction:val("esi"),professional_tax:val("pt"),tds_deduction:val("tds"),other_deduction:val("other"),net_salary:Number(row.dataset.netPay),payment_mode:row.querySelector("[data-payment-mode]").value};
       const r=await client.from("payroll_items").update(payload).eq("id",row.dataset.payrollRow).eq("owner_id",businessOwnerId).eq("payroll_run_id",currentPayrollRun.id);if(r.error)throw r.error;
     }
     await loadPayrollRun(currentPayrollRun);setMessage("payrollRunMessage","Salary details सुरक्षित हो गईं।");
