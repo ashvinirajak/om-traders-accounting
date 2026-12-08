@@ -1109,6 +1109,7 @@
     if(!currentPayrollRun)throw Error("पहले Payroll Run खोलें।");
     const selectedWorkingDays=Number($("payrollWorkingDays").value||currentPayrollRun.working_days);
     if(!Number.isInteger(selectedWorkingDays)||selectedWorkingDays<1||selectedWorkingDays>31)throw Error("Working Days 1 से 31 के बीच होना चाहिए।");
+    if(payrollItemsCache.some(item=>item.payment_status==="paid")&&selectedWorkingDays!==Number(currentPayrollRun.working_days))throw Error("किसी Employee की Salary Paid हो चुकी है; Working Days अब नहीं बदल सकते।");
     if(currentPayrollRun.status==="draft"&&selectedWorkingDays!==Number(currentPayrollRun.working_days)){
       const runUpdate=await client.from("payroll_runs").update({working_days:selectedWorkingDays}).eq("id",currentPayrollRun.id).eq("owner_id",businessOwnerId).select("id,pay_month,working_days,status").single();
       if(runUpdate.error)throw runUpdate.error;currentPayrollRun=runUpdate.data;
@@ -1710,7 +1711,7 @@
   $("payrollSaveButton").addEventListener("click",async()=>{try{await savePayrollRun();}catch(err){setMessage("payrollRunMessage","Payroll सेव नहीं हुआ: "+err.message,true);}});
   $("payrollRows").addEventListener("input",e=>{const row=e.target.closest("[data-payroll-row]");if(row)calcPayrollRow(row);});
   $("payrollRows").addEventListener("change",e=>{const row=e.target.closest("[data-payroll-row]");if(row)calcPayrollRow(row);});
-  $("payrollWorkingDays").addEventListener("input",()=>{if(currentPayrollRun&&currentPayrollRun.status==="draft"){$("payrollRows").querySelectorAll("[data-payroll-row]").forEach(calcPayrollRow);}});
+  $("payrollWorkingDays").addEventListener("input",()=>{if(currentPayrollRun&&payrollItemsCache.some(item=>item.payment_status==="paid")&&Number($("payrollWorkingDays").value)!==Number(currentPayrollRun.working_days)){$("payrollWorkingDays").value=currentPayrollRun.working_days;setMessage("payrollRunMessage","Salary Paid होने के बाद Working Days नहीं बदल सकते।",true);return;}if(currentPayrollRun&&currentPayrollRun.status==="draft")$("payrollRows").querySelectorAll("[data-payroll-row]").forEach(calcPayrollRow);});
   $("payrollRows").addEventListener("click",async e=>{const paid=e.target.closest("[data-payroll-paid]"),slip=e.target.closest("[data-payslip]");try{if(paid)await markPayrollItemPaid(paid.dataset.payrollPaid);if(slip)await printPayrollSlip(slip.dataset.payslip);}catch(err){setMessage("payrollRunMessage","कार्य पूरा नहीं हुआ: "+err.message,true);}});
 
   $("businessForm").addEventListener("submit", async (event) => {
