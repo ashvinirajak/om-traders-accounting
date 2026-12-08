@@ -1878,16 +1878,6 @@
   $("accountLedgerForm").addEventListener("submit", saveAccountingLedger);
   $("accountLedgerSearch")?.addEventListener("input", renderAccountingLedgers);
   $("accountingVoucherForm").addEventListener("submit", saveAccountingVoucher);
-  document.querySelectorAll("[data-open-voucher-type]").forEach(button => {
-    button.addEventListener("click", () => {
-      if (!hasPermission("vouchers")) return alert("आपको Accounting Voucher बनाने की अनुमति नहीं है।");
-      const type=button.dataset.openVoucherType;
-      $("accountingVoucherType").value=type;
-      showPage("voucherBook");
-      $("accountingVoucherNo").focus();
-      setMessage("accountingVoucherMessage",(type==="payment"?"Payment":"Receipt")+" Voucher चुना गया है। Voucher No., Date और Ledger Entries भरें।");
-    });
-  });
   document.querySelectorAll("[data-accounting-voucher-preset]").forEach(button => {
     button.addEventListener("click", () => applyAccountingVoucherPreset(button.dataset.accountingVoucherPreset));
   });
