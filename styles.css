@@ -382,3 +382,16 @@ th{background:#eaf4f5;color:#285366}
 #payroll .payroll-net{font-weight:800;color:#12665f}
 #payroll .payroll-table-wrap td{vertical-align:middle}
 @media(max-width:720px){#payroll .payroll-summary-grid{grid-template-columns:1fr}#payroll .payroll-run-controls{grid-template-columns:1fr}}
+
+
+/* Separate Tally-style Payment and Receipt voucher launchers */
+.voucher-launch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.voucher-launch{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:126px;padding:18px;border:1px solid var(--line,#d7dee8);border-radius:14px;background:var(--surface,#fff);color:var(--text,#172033);text-align:left;cursor:pointer}
+.voucher-launch>span{font-size:24px;font-weight:800}
+.voucher-launch strong{font-size:17px}
+.voucher-launch small{color:var(--muted,#64748b)}
+.voucher-launch kbd{position:absolute;right:14px;top:14px;padding:3px 8px;border-radius:6px;background:#172b4d;color:#fff}
+.payment-voucher{border-top:4px solid #d97706}
+.receipt-voucher{border-top:4px solid #0d9488}
+.voucher-launch:hover{transform:translateY(-1px);box-shadow:0 8px 22px #172b4d18}
+@media(max-width:640px){.voucher-launch-grid{grid-template-columns:1fr}.voucher-launch{min-height:108px}}
