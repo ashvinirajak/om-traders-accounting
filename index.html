@@ -133,13 +133,13 @@
       </section>
       <section class="dashboard-intro">
         <div class="dashboard-intro-copy">
-          <span class="dashboard-live-dot"></span><span class="dashboard-kicker">YOUR BUSINESS AT A GLANCE</span>
-          <h2>नमस्ते! आपका बिज़नेस कैसा चल रहा है?</h2>
-          <p>आज की स्थिति, जरूरी काम और अकाउंटिंग मॉड्यूल एक ही जगह से खोलें।</p>
+          <span class="dashboard-live-dot"></span><span class="dashboard-kicker">LEKHANOVA · ERP COMMAND CENTER</span>
+          <h2>आपके पूरे बिज़नेस का कंट्रोल पैनल</h2>
+          <p>Transactions, Stock, Accounts, GST और Reports — सभी जरूरी मॉड्यूल एक ही जगह।</p>
         </div>
         <a class="dashboard-primary-action" href="#billing"><span>＋</span><span><b>New Transaction</b><small>Sales या Purchase Bill बनाएँ</small></span><i>→</i></a>
       </section>
-      <div class="dashboard-section-label"><div><span>01</span><b>BUSINESS SNAPSHOT</b></div><small>Posted entries का कुल सारांश</small></div>
+      <div class="dashboard-section-label"><div><span>01</span><b>BUSINESS SNAPSHOT</b></div><small>Posted entries और master data का लाइव सारांश</small></div>
       <section class="stats-grid" id="dashboardStats">
         <article class="stat-card"><span>Sales</span><strong id="salesTotal">₹0.00</strong><small>Posted sales invoices</small></article>
         <article class="stat-card"><span>Purchases</span><strong id="purchaseTotal">₹0.00</strong><small>Posted purchase invoices</small></article>
@@ -147,14 +147,50 @@
         <article class="stat-card"><span>Products</span><strong id="productCount">0</strong><small>Items in stock register</small></article>
       </section>
       </section>
-      <div class="dashboard-section-label dashboard-actions-label"><div><span>02</span><b>QUICK ACCESS</b></div><small>अक्सर उपयोग होने वाले काम</small></div>
-      <section class="dashboard-action-grid" aria-label="Quick Access">
-        <a class="dashboard-action-card action-sales" href="#billing"><span class="dashboard-action-icon">↗</span><span><b>New Sales Bill</b><small>Customer invoice बनाएँ</small></span><i>→</i></a>
-        <a class="dashboard-action-card action-purchase" href="#billing"><span class="dashboard-action-icon">↙</span><span><b>New Purchase</b><small>Supplier bill दर्ज करें</small></span><i>→</i></a>
-        <a class="dashboard-action-card action-stock" href="#stockRegister"><span class="dashboard-action-icon">▦</span><span><b>Stock Register</b><small>Closing stock और quantity</small></span><i>→</i></a>
-        <a class="dashboard-action-card action-ledger" href="#ledger"><span class="dashboard-action-icon">≡</span><span><b>All Ledgers</b><small>Party balances देखें</small></span><i>→</i></a>
-        <a class="dashboard-action-card action-sales-register" href="#salesRegister"><span class="dashboard-action-icon">▤</span><span><b>Sales Register</b><small>सभी Sales Bills</small></span><i>→</i></a>
-        <a class="dashboard-action-card action-purchase-register" href="#purchaseRegister"><span class="dashboard-action-icon">▥</span><span><b>Purchase Register</b><small>सभी Purchase Bills</small></span><i>→</i></a>
+      <section class="erp-command-center" aria-label="ERP Command Center">
+        <div class="erp-command-heading">
+          <div><p class="eyebrow">02 · BUSINESS CONTROL</p><h2>All Business Modules</h2><p>जिस काम की जरूरत हो, सीधे उसी स्क्रीन पर जाएँ।</p></div>
+          <a href="#gateway" class="erp-home-link">Gateway Home <span>→</span></a>
+        </div>
+        <div class="erp-module-groups">
+          <section class="erp-module-group">
+            <div class="erp-group-title"><span class="erp-group-symbol">01</span><div><b>TRANSACTIONS</b><small>रोज़ की बिक्री और खरीद</small></div></div>
+            <div class="erp-module-grid">
+              <a class="erp-module-card erp-sales" href="#billing"><span class="erp-module-icon">＋</span><span><b>New Sales / Purchase</b><small>नया बिल बनाएँ</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#salesRegister"><span class="erp-module-icon">↗</span><span><b>Sales Register</b><small>सभी Sales Bills और Total</small></span><i>→</i></a>
+              <a class="erp-module-card erp-purchase" href="#purchaseRegister"><span class="erp-module-icon">↙</span><span><b>Purchase Register</b><small>सभी Purchase Bills और Total</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#voucherBook"><span class="erp-module-icon">▤</span><span><b>A/C Vouchers</b><small>Journal, Payment, Receipt</small></span><i>→</i></a>
+            </div>
+          </section>
+          <section class="erp-module-group">
+            <div class="erp-group-title"><span class="erp-group-symbol">02</span><div><b>INVENTORY & MASTERS</b><small>स्टॉक, आइटम और पार्टी</small></div></div>
+            <div class="erp-module-grid">
+              <a class="erp-module-card erp-stock" href="#stockRegister"><span class="erp-module-icon">▦</span><span><b>Stock Register</b><small>Closing Qty और Stock Value</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#masters"><span class="erp-module-icon">▣</span><span><b>Parties & Products</b><small>Customer, Supplier और Items</small></span><i>→</i></a>
+              <a class="erp-module-card erp-ledger" href="#ledger"><span class="erp-module-icon">≡</span><span><b>All Ledgers</b><small>Party balances और entries</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#daybook"><span class="erp-module-icon">▥</span><span><b>Day Book</b><small>दिन के सभी transactions</small></span><i>→</i></a>
+            </div>
+          </section>
+          <section class="erp-module-group">
+            <div class="erp-group-title"><span class="erp-group-symbol">03</span><div><b>ACCOUNTS, GST & REPORTS</b><small>वित्तीय नियंत्रण और टैक्स</small></div></div>
+            <div class="erp-module-grid">
+              <a class="erp-module-card erp-banking" href="#accounts"><span class="erp-module-icon">₹</span><span><b>Banking</b><small>Bank और cash accounts</small></span><i>→</i></a>
+              <a class="erp-module-card erp-gst" href="#gstReturns"><span class="erp-module-icon">%</span><span><b>GST Returns</b><small>GSTR-1 और GSTR-3B</small></span><i>→</i></a>
+              <a class="erp-module-card erp-gst" href="#gstTools"><span class="erp-module-icon">⌁</span><span><b>GST Tools</b><small>GST utilities और calculations</small></span><i>→</i></a>
+              <a class="erp-module-card erp-reports" href="#accountingReports"><span class="erp-module-icon">▥</span><span><b>Financial Reports</b><small>Trial Balance, P&amp;L आदि</small></span><i>→</i></a>
+            </div>
+          </section>
+          <section class="erp-module-group erp-utility-group">
+            <div class="erp-group-title"><span class="erp-group-symbol">04</span><div><b>BUSINESS UTILITIES</b><small>टीम और डेटा प्रबंधन</small></div></div>
+            <div class="erp-module-grid">
+              <a class="erp-module-card" href="#employeeManagement"><span class="erp-module-icon">♙</span><span><b>Employees</b><small>Staff और permissions</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#backups"><span class="erp-module-icon">⤓</span><span><b>Data Backup</b><small>बिज़नेस डेटा सुरक्षित रखें</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#gstTools"><span class="erp-module-icon">⌕</span><span><b>Go To & Shortcuts</b><small>तेजी से मॉड्यूल खोलें · Ctrl+K</small></span><i>→</i></a>
+              <a class="erp-module-card" href="#gateway"><span class="erp-module-icon">⌂</span><span><b>Gateway</b><small>Main navigation screen</small></span><i>→</i></a>
+            </div>
+          </section>
+        </div>
+        <div class="erp-alert-strip"><span class="erp-alert-mark">!</span><div><b>Stock & Reorder Alerts</b><small>Low Stock और Out of Stock items देखने के लिए Stock Register खोलें।</small></div><a href="#stockRegister">View Stock <span>→</span></a></div>
       </section>
 
       <section class="workspace" id="masters">
