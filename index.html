@@ -431,6 +431,14 @@
       <section class="workspace" id="voucherBook">
         <div class="section-heading"><div><p class="eyebrow">ACCOUNTING VOUCHERS</p><h2>Journal • Contra • Payment • Receipt</h2></div><span class="muted">Balanced double-entry posting</span></div>
         <article class="panel">
+          <h3>Voucher Entry — नया Voucher चुनें</h3>
+          <div class="voucher-launch-grid">
+            <button class="voucher-launch payment-voucher" type="button" data-open-voucher-type="payment"><span>↗</span><strong>Payment Voucher</strong><small>Cash / Bank से भुगतान दर्ज करें</small><kbd>F5</kbd></button>
+            <button class="voucher-launch receipt-voucher" type="button" data-open-voucher-type="receipt"><span>↙</span><strong>Receipt Voucher</strong><small>Cash / Bank में प्राप्ति दर्ज करें</small><kbd>F6</kbd></button>
+          </div>
+          <p class="hint">इन विकल्पों से नीचे Voucher Entry खुलेगी। संबंधित Cash/Bank और Party/Expense Ledger चुनकर Debit-Credit बराबर करें।</p>
+        </article>
+        <article class="panel">
           <div class="panel-heading"><h3>Chart of Accounts — Ledger Master</h3><span class="hint">Owner only • Existing ledgers remain unchanged</span></div>
           <form id="accountLedgerForm" class="invoice-form">
             <div class="form-row">
