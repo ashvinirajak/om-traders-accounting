@@ -1083,8 +1083,8 @@
   }
   async function createOrLoadPayrollRun(){
     if(currentRole!=="admin"||currentUser?.id!==businessOwnerId)throw Error("Payroll केवल Owner/Admin के लिए उपलब्ध है।");
-    const month=$("payrollMonth").value,days=Number($("payrollWorkingDays").value||0);
-    if(!/^\d{4}-\d{2}-01$/.test(month))throw Error("Salary Month में महीने की पहली तारीख चुनें।");
+    const month=$("payrollMonth").value+"-01",days=Number($("payrollWorkingDays").value||0);
+    if(!/^\\d{4}-\\d{2}-01$/.test(month))throw Error("कृपया Salary Month चुनें।");
     if(!Number.isInteger(days)||days<1||days>31)throw Error("Working Days 1 से 31 के बीच होना चाहिए।");
     const active=payrollEmployeesCache.filter(e=>e.is_active);if(!active.length)throw Error("पहले कम से कम एक Active Payroll Employee जोड़ें।");
     let {data:run,error}=await client.from("payroll_runs").select("id,pay_month,working_days,status").eq("owner_id",businessOwnerId).eq("pay_month",month).maybeSingle();if(error)throw error;
