@@ -395,3 +395,21 @@ th{background:#eaf4f5;color:#285366}
 .tally-menu-submenu a{display:block;flex:none;padding:10px 12px;border:0;border-radius:5px;color:#fff;text-decoration:none;font-size:12px;white-space:normal}
 .tally-menu-submenu a:hover,.tally-menu-submenu a:focus,.tally-menu-submenu a.active{background:#0bb7aa;color:#062b31}
 @media(max-width:700px){.tally-menu-dropdown{flex:0 0 auto}.tally-menu-submenu{position:fixed;top:auto;left:8px;right:8px;min-width:0}}
+
+/* Keep the Vouchers dropdown visible inside the horizontally scrollable menu. */
+.tally-menu-dropdown[open]{
+  align-self:flex-start;
+  flex-direction:column;
+  align-items:stretch;
+}
+.tally-menu-dropdown[open] .tally-menu-submenu{
+  position:static;
+  min-width:255px;
+  box-shadow:0 8px 18px #061a2b33;
+}
+@media(max-width:700px){
+  .tally-menu-dropdown[open] .tally-menu-submenu{
+    position:static;
+    min-width:220px;
+  }
+}
