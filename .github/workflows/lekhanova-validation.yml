@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "app.js"
+      - "styles.css"
       - "index.html"
       - "supabase/migrations/20261206_stock_adjustments.sql"
       - ".github/workflows/lekhanova-validation.yml"
