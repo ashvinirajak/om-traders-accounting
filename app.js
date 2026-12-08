@@ -94,6 +94,8 @@
     const canViewOperationalReports = can("reports") && canVoucher;
     $("businessForm").hidden = !isAdmin;
     if ($("employeeManagement")) $("employeeManagement").hidden = !(isAdmin && currentUser?.id === businessOwnerId);
+    if ($("payroll")) $("payroll").hidden = !(isAdmin && currentUser?.id === businessOwnerId);
+    document.querySelectorAll('[href="#payroll"]').forEach(link => { link.hidden = !(isAdmin && currentUser?.id === businessOwnerId); });
     $("partyForm").hidden = !can("parties");
     $("productForm").hidden = !can("stock");
     if ($("stockAdjustmentPanel")) $("stockAdjustmentPanel").hidden = !can("stock");
@@ -102,6 +104,7 @@
     const pageAccess = {
       gateway: true, dashboardPage: true,
       employeeManagement: currentRole === "admin" && currentUser?.id === businessOwnerId,
+      payroll: currentRole === "admin" && currentUser?.id === businessOwnerId,
       masters: canReadParties || canReadProducts,
       billing: canVoucher,
       accounts: canVoucher,
@@ -1038,6 +1041,82 @@
   }
 
 
+
+  // Payroll is restricted to the business owner because compensation data is confidential.
+  let payrollEmployeesCache=[], payrollItemsCache=[], currentPayrollRun=null, editingPayrollEmployeeId=null;
+  const payrollToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";};
+  async function loadPayroll(){
+    if(currentRole!=="admin"||currentUser?.id!==businessOwnerId)return;
+    if(!$("payrollMonth").value)$("payrollMonth").value=payrollToday();
+    const {data,error}=await client.from("payroll_employees").select("id,employee_code,full_name,designation,joining_date,monthly_basic,monthly_hra,monthly_allowances,is_active").eq("owner_id",businessOwnerId).order("employee_code");
+    if(error)throw error;payrollEmployeesCache=data||[];renderPayrollEmployees();
+    if(currentPayrollRun){const {data:run,error:runError}=await client.from("payroll_runs").select("id,pay_month,working_days,status").eq("owner_id",businessOwnerId).eq("id",currentPayrollRun.id).maybeSingle();if(runError)throw runError;if(run)await loadPayrollRun(run);}
+  }
+  function renderPayrollEmployees(){
+    $("payrollEmployeeRows").innerHTML=payrollEmployeesCache.length?payrollEmployeesCache.map(e=>'<tr><td><strong>'+escapeHtml(e.employee_code)+'</strong></td><td>'+escapeHtml(e.full_name)+'<small class="cell-sub">'+escapeHtml(e.designation||"—")+'</small></td><td>'+money(e.monthly_basic)+'</td><td>'+money(e.monthly_hra)+'</td><td>'+money(e.monthly_allowances)+'</td><td>'+(e.is_active?"Active":"Inactive")+'</td><td><button class="table-action" data-payroll-edit="'+e.id+'">Edit</button> <button class="table-action" data-payroll-toggle="'+e.id+'" data-active="'+e.is_active+'">'+(e.is_active?"Deactivate":"Activate")+'</button></td></tr>').join(""):'<tr><td colspan="7">अभी Payroll Employee नहीं है।</td></tr>';
+    $("payrollEmployeeCount").textContent=payrollEmployeesCache.filter(e=>e.is_active).length.toLocaleString("en-IN");
+  }
+  async function loadPayrollRun(run){
+    currentPayrollRun=run;$("payrollMonth").value=String(run.pay_month).slice(0,10);$("payrollWorkingDays").value=run.working_days;
+    const {data,error}=await client.from("payroll_items").select("*").eq("owner_id",businessOwnerId).eq("payroll_run_id",run.id).order("employee_code");
+    if(error)throw error;payrollItemsCache=data||[];renderPayrollRun();
+  }
+  function calcPayrollRow(row){
+    const days=Math.max(1,Number($("payrollWorkingDays").value||1)),paid=Math.min(days,Math.max(0,Number(row.querySelector("[data-paid-days]").value||0))),factor=paid/days;
+    const basic=Number(row.dataset.fullBasic||0)*factor,hra=Number(row.dataset.fullHra||0)*factor,allow=Number(row.dataset.fullAllow||0)*factor;
+    const val=k=>Math.max(0,Number(row.querySelector('[data-deduction="'+k+'"]').value||0));
+    const net=Math.max(0,basic+hra+allow-val("pf")-val("esi")-val("pt")-val("tds")-val("other"));
+    row.querySelector(".payroll-basic-pay").textContent=money(basic);row.querySelector(".payroll-hra-pay").textContent=money(hra);row.querySelector(".payroll-allowance-pay").textContent=money(allow);row.querySelector(".payroll-net").textContent=money(net);
+    Object.assign(row.dataset,{basicPay:basic.toFixed(2),hraPay:hra.toFixed(2),allowPay:allow.toFixed(2),netPay:net.toFixed(2)});refreshPayrollTotals();
+  }
+  function refreshPayrollTotals(){
+    const rows=[...$("payrollRows").querySelectorAll("[data-payroll-row]")],sum=rows.reduce((a,r)=>a+Number(r.dataset.netPay||0),0),paid=rows.filter(r=>r.dataset.status==="paid").reduce((a,r)=>a+Number(r.dataset.netPay||0),0);
+    $("payrollNetTotal").textContent=money(sum);$("payrollPaidTotal").textContent=money(paid);$("payrollPendingTotal").textContent=money(Math.max(0,sum-paid));
+  }
+  function renderPayrollRun(){
+    $("payrollRunTitle").textContent=currentPayrollRun?"Salary Register · "+new Date(String(currentPayrollRun.pay_month).slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"Salary Register";
+    $("payrollRows").innerHTML=payrollItemsCache.length?payrollItemsCache.map(e=>{
+      const locked=e.payment_status==="paid",ded=[e.pf_deduction,e.esi_deduction,e.professional_tax,e.tds_deduction,e.other_deduction],keys=["pf","esi","pt","tds","other"];
+      return '<tr data-payroll-row="'+e.id+'" data-status="'+(locked?"paid":"pending")+'" data-full-basic="'+Number(e.full_month_basic||0)+'" data-full-hra="'+Number(e.full_month_hra||0)+'" data-full-allow="'+Number(e.full_month_allowances||0)+'"><td><strong>'+escapeHtml(e.employee_name)+'</strong><small class="cell-sub">'+escapeHtml(e.employee_code)+'</small></td><td><input class="payroll-number" type="number" min="0" max="'+currentPayrollRun.working_days+'" step="0.5" value="'+Number(e.paid_days)+'" data-paid-days '+(locked?"disabled":"")+'></td><td class="payroll-basic-pay">'+money(e.basic_amount)+'</td><td class="payroll-hra-pay">'+money(e.hra_amount)+'</td><td class="payroll-allowance-pay">'+money(e.allowances_amount)+'</td>'+keys.map((k,i)=>'<td><input class="payroll-number" type="number" min="0" step="0.01" value="'+Number(ded[i]||0)+'" data-deduction="'+k+'" '+(locked?"disabled":"")+'></td>').join("")+'<td class="payroll-net"><strong>'+money(e.net_salary)+'</strong></td><td>'+(locked?'<span class="stock-status healthy">Paid</span>':'<span class="stock-status low">Pending</span>')+'</td><td><select class="payroll-mode" data-payment-mode '+(locked?"disabled":"")+'><option '+(e.payment_mode==="Bank"?"selected":"")+' value="Bank">Bank</option><option '+(e.payment_mode==="Cash"?"selected":"")+' value="Cash">Cash</option><option '+(e.payment_mode==="UPI"?"selected":"")+' value="UPI">UPI</option></select> <button class="table-action" type="button" data-payslip="'+e.id+'">Payslip</button> '+(!locked?'<button class="table-action" type="button" data-payroll-paid="'+e.id+'">Mark Paid</button>':"")+'</td></tr>';
+    }).join(""):'<tr><td colspan="13">इस महीने की Payroll Run अभी नहीं बनी है।</td></tr>';
+    $("payrollSaveButton").disabled=!payrollItemsCache.some(e=>e.payment_status!=="paid");refreshPayrollTotals();
+  }
+  async function createOrLoadPayrollRun(){
+    if(currentRole!=="admin"||currentUser?.id!==businessOwnerId)throw Error("Payroll केवल Owner/Admin के लिए उपलब्ध है।");
+    const month=$("payrollMonth").value,days=Number($("payrollWorkingDays").value||0);
+    if(!/^\d{4}-\d{2}-01$/.test(month))throw Error("Salary Month में महीने की पहली तारीख चुनें।");
+    if(!Number.isInteger(days)||days<1||days>31)throw Error("Working Days 1 से 31 के बीच होना चाहिए।");
+    const active=payrollEmployeesCache.filter(e=>e.is_active);if(!active.length)throw Error("पहले कम से कम एक Active Payroll Employee जोड़ें।");
+    let {data:run,error}=await client.from("payroll_runs").select("id,pay_month,working_days,status").eq("owner_id",businessOwnerId).eq("pay_month",month).maybeSingle();if(error)throw error;
+    if(!run){const r=await client.from("payroll_runs").insert({owner_id:businessOwnerId,pay_month:month,working_days:days,status:"draft"}).select("id,pay_month,working_days,status").single();if(r.error)throw r.error;run=r.data;}
+    else if(run.status==="draft"&&Number(run.working_days)!==days){const r=await client.from("payroll_runs").update({working_days:days}).eq("id",run.id).eq("owner_id",businessOwnerId).select("id,pay_month,working_days,status").single();if(r.error)throw r.error;run=r.data;}
+    const existing=await client.from("payroll_items").select("payroll_employee_id").eq("owner_id",businessOwnerId).eq("payroll_run_id",run.id);if(existing.error)throw existing.error;
+    const ids=new Set((existing.data||[]).map(x=>x.payroll_employee_id));
+    const inserts=active.filter(e=>!ids.has(e.id)).map(e=>({owner_id:businessOwnerId,payroll_run_id:run.id,payroll_employee_id:e.id,employee_code:e.employee_code,employee_name:e.full_name,designation:e.designation,paid_days:run.working_days,full_month_basic:e.monthly_basic,full_month_hra:e.monthly_hra,full_month_allowances:e.monthly_allowances,basic_amount:e.monthly_basic,hra_amount:e.monthly_hra,allowances_amount:e.monthly_allowances,net_salary:Number(e.monthly_basic)+Number(e.monthly_hra)+Number(e.monthly_allowances),payment_status:"pending",payment_mode:"Bank"}));
+    if(inserts.length){const r=await client.from("payroll_items").insert(inserts);if(r.error)throw r.error;}
+    await loadPayrollRun(run);setMessage("payrollRunMessage","Salary Run तैयार है। Paid Days और deductions जाँचकर Save करें।");
+  }
+  async function savePayrollRun(){
+    if(!currentPayrollRun)throw Error("पहले Payroll Run खोलें।");
+    for(const row of [...$("payrollRows").querySelectorAll("[data-payroll-row]")].filter(r=>r.dataset.status!=="paid")){
+      calcPayrollRow(row);const val=k=>Math.max(0,Number(row.querySelector('[data-deduction="'+k+'"]').value||0));
+      const payload={paid_days:Math.min(Number(currentPayrollRun.working_days),Math.max(0,Number(row.querySelector("[data-paid-days]").value||0))),basic_amount:Number(row.dataset.basicPay),hra_amount:Number(row.dataset.hraPay),allowances_amount:Number(row.dataset.allowPay),pf_deduction:val("pf"),esi_deduction:val("esi"),professional_tax:val("pt"),tds_deduction:val("tds"),other_deduction:val("other"),net_salary:Number(row.dataset.netPay),payment_mode:row.querySelector("[data-payment-mode]").value};
+      const r=await client.from("payroll_items").update(payload).eq("id",row.dataset.payrollRow).eq("owner_id",businessOwnerId).eq("payroll_run_id",currentPayrollRun.id);if(r.error)throw r.error;
+    }
+    await loadPayrollRun(currentPayrollRun);setMessage("payrollRunMessage","Salary details सुरक्षित हो गईं।");
+  }
+  async function markPayrollItemPaid(id){
+    if(!confirm("इस Employee की Salary को Paid दर्ज करें?"))return;await savePayrollRun();
+    const r=await client.from("payroll_items").update({payment_status:"paid",paid_on:new Date().toISOString().slice(0,10)}).eq("id",id).eq("owner_id",businessOwnerId).eq("payroll_run_id",currentPayrollRun.id).eq("payment_status","pending");if(r.error)throw r.error;
+    await loadPayrollRun(currentPayrollRun);setMessage("payrollRunMessage","Salary Paid दर्ज हो गई।");
+  }
+  async function printPayrollSlip(id){
+    await savePayrollRun();const item=payrollItemsCache.find(x=>x.id===id);if(!item)return;
+    const w=window.open("","_blank","width=820,height=900");if(!w){setMessage("payrollRunMessage","Payslip popup blocked है। Browser popups allow करें।",true);return;}
+    const month=new Date(String(currentPayrollRun.pay_month).slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}),b=await client.from("businesses").select("business_name,address").eq("owner_id",businessOwnerId).maybeSingle(),d=[item.pf_deduction,item.esi_deduction,item.professional_tax,item.tds_deduction,item.other_deduction].reduce((a,x)=>a+Number(x||0),0),earn=Number(item.basic_amount)+Number(item.hra_amount)+Number(item.allowances_amount);
+    w.document.write('<!doctype html><html><head><title>Salary Slip</title><style>body{font:14px Arial;padding:32px;color:#172033}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #ccd4df;padding:9px;text-align:left}.total{font-weight:bold;background:#edf4f7}</style></head><body><h1>'+escapeHtml(b.data?.business_name||"LekhaNova")+'</h1><p style="text-align:center">'+escapeHtml(b.data?.address||"")+'</p><h2>Salary Slip · '+escapeHtml(month)+'</h2><p><b>Employee:</b> '+escapeHtml(item.employee_name)+' &nbsp; <b>Code:</b> '+escapeHtml(item.employee_code)+'</p><p><b>Designation:</b> '+escapeHtml(item.designation||"—")+' &nbsp; <b>Paid Days:</b> '+item.paid_days+'/'+currentPayrollRun.working_days+'</p><table><tr><th>Earnings</th><th>Amount</th><th>Deductions</th><th>Amount</th></tr><tr><td>Basic</td><td>'+money(item.basic_amount)+'</td><td>PF</td><td>'+money(item.pf_deduction)+'</td></tr><tr><td>HRA</td><td>'+money(item.hra_amount)+'</td><td>ESI</td><td>'+money(item.esi_deduction)+'</td></tr><tr><td>Allowances</td><td>'+money(item.allowances_amount)+'</td><td>Professional Tax</td><td>'+money(item.professional_tax)+'</td></tr><tr><td></td><td></td><td>TDS</td><td>'+money(item.tds_deduction)+'</td></tr><tr><td></td><td></td><td>Other</td><td>'+money(item.other_deduction)+'</td></tr><tr class="total"><td>Total Earnings</td><td>'+money(earn)+'</td><td>Total Deductions</td><td>'+money(d)+'</td></tr><tr class="total"><td colspan="3">Net Salary</td><td>'+money(item.net_salary)+'</td></tr></table><p style="margin-top:45px">Employee Signature ____________________ <span style="float:right">Authorized Signatory ____________________</span></p><script>window.onload=()=>window.print()<\/script></body></html>');w.document.close();
+  }
+
   const EMPLOYEE_PERMISSION_KEYS = ["sales","purchase","stock","parties","vouchers","reports"];
   async function callEmployeeManager(payload) {
     const result = await client.functions.invoke("manage-employees", { body: payload });
@@ -1115,6 +1194,7 @@
     await run("Dashboard", loadDashboard);
     if (currentRole === "admin" && currentUser?.id === businessOwnerId) {
       await run("Employee list", loadEmployees);
+      await run("Salary Payroll", loadPayroll);
     }
     if (canReadParties) await run("Parties", loadParties);
     if (canReadProducts) await run("Products", loadProducts);
@@ -1445,7 +1525,7 @@
   }
 
 
-  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines","accounting_vouchers","accounting_voucher_lines","invoice_edit_audit"];
+  const BACKUP_TABLES = ["businesses","parties","products","invoices","invoice_items","transactions","stock_movements","accounts","journal_entries","journal_entry_lines","accounting_vouchers","accounting_voucher_lines","invoice_edit_audit","payroll_employees","payroll_runs","payroll_items"];
   const BACKUP_BUCKET = "om-traders-backups";
   const backupDateStamp = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
   async function collectBusinessBackup() {
@@ -1591,6 +1671,26 @@
     const button = event.target.closest("[data-employee-toggle]");
     if (button) toggleEmployee(button.dataset.employeeToggle, button.dataset.active === "true");
   });
+  $("payrollEmployeeForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(currentRole!=="admin"||currentUser?.id!==businessOwnerId)return;
+    const payload={owner_id:businessOwnerId,employee_code:$("payrollEmployeeCode").value.trim().toUpperCase(),full_name:$("payrollEmployeeName").value.trim(),designation:$("payrollDesignation").value.trim()||null,joining_date:$("payrollJoiningDate").value||null,monthly_basic:Number($("payrollBasic").value||0),monthly_hra:Number($("payrollHra").value||0),monthly_allowances:Number($("payrollAllowances").value||0),is_active:true};
+    if(!payload.employee_code||!payload.full_name)return setMessage("payrollEmployeeMessage","Employee Code और Name जरूरी हैं।",true);
+    const button=$("payrollEmployeeSave");button.disabled=true;
+    try{const r=editingPayrollEmployeeId?await client.from("payroll_employees").update(payload).eq("id",editingPayrollEmployeeId).eq("owner_id",businessOwnerId):await client.from("payroll_employees").insert(payload);if(r.error)throw r.error;editingPayrollEmployeeId=null;$("payrollEmployeeForm").reset();$("payrollEmployeeSave").textContent="Save Employee";setMessage("payrollEmployeeMessage","Payroll Employee सेव हो गया।");await loadPayroll();}
+    catch(err){setMessage("payrollEmployeeMessage","Employee सेव नहीं हुआ: "+err.message,true);}finally{button.disabled=false;}
+  });
+  $("payrollEmployeeRows").addEventListener("click",async e=>{
+    const edit=e.target.closest("[data-payroll-edit]"),toggle=e.target.closest("[data-payroll-toggle]");
+    if(edit){const x=payrollEmployeesCache.find(v=>v.id===edit.dataset.payrollEdit);if(!x)return;editingPayrollEmployeeId=x.id;$("payrollEmployeeCode").value=x.employee_code;$("payrollEmployeeName").value=x.full_name;$("payrollDesignation").value=x.designation||"";$("payrollJoiningDate").value=x.joining_date||"";$("payrollBasic").value=x.monthly_basic;$("payrollHra").value=x.monthly_hra;$("payrollAllowances").value=x.monthly_allowances;$("payrollEmployeeSave").textContent="Update Employee";$("payrollEmployeeName").focus();}
+    if(toggle){const x=payrollEmployeesCache.find(v=>v.id===toggle.dataset.payrollToggle);if(!x)return;const active=toggle.dataset.active==="true";if(!confirm(active?"इस Payroll Employee को inactive करें?":"इस Payroll Employee को फिर active करें?"))return;const r=await client.from("payroll_employees").update({is_active:!active}).eq("id",x.id).eq("owner_id",businessOwnerId);if(r.error)setMessage("payrollEmployeeMessage",r.error.message,true);else await loadPayroll();}
+  });
+  $("payrollLoadRun").addEventListener("click",async()=>{try{await createOrLoadPayrollRun();}catch(err){setMessage("payrollRunMessage","Payroll Run नहीं खुली: "+err.message,true);}});
+  $("payrollSaveButton").addEventListener("click",async()=>{try{await savePayrollRun();}catch(err){setMessage("payrollRunMessage","Payroll सेव नहीं हुआ: "+err.message,true);}});
+  $("payrollRows").addEventListener("input",e=>{const row=e.target.closest("[data-payroll-row]");if(row)calcPayrollRow(row);});
+  $("payrollRows").addEventListener("change",e=>{const row=e.target.closest("[data-payroll-row]");if(row)calcPayrollRow(row);});
+  $("payrollWorkingDays").addEventListener("input",()=>{if(currentPayrollRun&&currentPayrollRun.status==="draft"){$("payrollRows").querySelectorAll("[data-payroll-row]").forEach(calcPayrollRow);}});
+  $("payrollRows").addEventListener("click",async e=>{const paid=e.target.closest("[data-payroll-paid]"),slip=e.target.closest("[data-payslip]");try{if(paid)await markPayrollItemPaid(paid.dataset.payrollPaid);if(slip)await printPayrollSlip(slip.dataset.payslip);}catch(err){setMessage("payrollRunMessage","कार्य पूरा नहीं हुआ: "+err.message,true);}});
+
   $("businessForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (currentRole !== "admin") return setMessage("businessMessage", "केवल Admin Business Profile बदल सकता है।", true);
@@ -2065,6 +2165,7 @@
     ["GST Returns","gstReturns","GSTR-1 • GSTR-3B • GSTR-2B"],
     ["GST Tools","gstTools","GST calculator"],
     ["Data Backup","backups","Owner backup • Restore"],
+    ["Salary & Payroll","payroll","Employee salary • Monthly register • Payslips"],
     ["Employees","employeeManagement","Staff • Permissions"]
   ];
   function renderGoToResults(){

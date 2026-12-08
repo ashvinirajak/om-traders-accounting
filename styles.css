@@ -367,3 +367,18 @@ th{background:#eaf4f5;color:#285366}
 @media(max-width:760px){.dashboard-intro{align-items:flex-start;flex-direction:column}.dashboard-primary-action{width:100%;justify-content:flex-start}}
 @media(max-width:480px){#appView.page-mode>.dashboard-page #dashboard.welcome{padding:17px 14px}.dashboard-intro{margin:12px 10px;padding:15px}.dashboard-section-label{margin:14px 12px 8px}.dashboard-section-label>small{max-width:135px;text-align:right}#appView.page-mode>.dashboard-page #dashboardStats{margin:0 10px!important;gap:8px}.erp-command-center{margin:13px 10px;padding:12px}.erp-command-heading h2{font-size:17px}.erp-home-link{font-size:10px;padding:7px 8px}.erp-module-group{padding:10px}.erp-module-grid{gap:6px}.erp-module-card{padding:9px 7px;gap:6px}.erp-module-icon{width:27px;height:27px;flex-basis:27px}.erp-module-card b{font-size:10px}.erp-module-card small{font-size:8px}.erp-alert-strip{align-items:flex-start;flex-wrap:wrap}.erp-alert-strip>a{margin-left:36px}}
 @media(prefers-reduced-motion:reduce){.erp-module-card{transition:none}.erp-module-card:hover{transform:none}}
+
+/* Owner-only Salary & Payroll */
+#payroll .payroll-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+#payroll .payroll-summary-grid .stat-card{padding:14px}
+#payroll .payroll-summary-grid .stat-card strong{font-size:21px}
+#payroll .payroll-run-controls{max-width:560px;margin:12px 0}
+#payroll .payroll-run-controls>div{display:grid;gap:7px}
+#payroll .payroll-run-controls label{font-size:13px;font-weight:700;color:#344054}
+#payroll .payroll-run-controls input{width:100%;border:1px solid #d8dfeb;border-radius:10px;padding:10px 12px}
+#payroll .payroll-number{width:76px;min-width:68px;border:1px solid #d8dfeb;border-radius:7px;padding:6px;font-size:12px}
+#payroll .payroll-mode{border:1px solid #d8dfeb;border-radius:7px;padding:6px;font-size:11px;max-width:82px}
+#payroll .payroll-table-wrap table{min-width:1240px}
+#payroll .payroll-net{font-weight:800;color:#12665f}
+#payroll .payroll-table-wrap td{vertical-align:middle}
+@media(max-width:720px){#payroll .payroll-summary-grid{grid-template-columns:1fr}#payroll .payroll-run-controls{grid-template-columns:1fr}}
