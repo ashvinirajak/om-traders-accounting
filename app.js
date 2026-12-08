@@ -1098,6 +1098,12 @@
   }
   async function savePayrollRun(){
     if(!currentPayrollRun)throw Error("पहले Payroll Run खोलें।");
+    const selectedWorkingDays=Number($("payrollWorkingDays").value||currentPayrollRun.working_days);
+    if(!Number.isInteger(selectedWorkingDays)||selectedWorkingDays<1||selectedWorkingDays>31)throw Error("Working Days 1 से 31 के बीच होना चाहिए।");
+    if(currentPayrollRun.status==="draft"&&selectedWorkingDays!==Number(currentPayrollRun.working_days)){
+      const runUpdate=await client.from("payroll_runs").update({working_days:selectedWorkingDays}).eq("id",currentPayrollRun.id).eq("owner_id",businessOwnerId).select("id,pay_month,working_days,status").single();
+      if(runUpdate.error)throw runUpdate.error;currentPayrollRun=runUpdate.data;
+    }
     for(const row of [...$("payrollRows").querySelectorAll("[data-payroll-row]")].filter(r=>r.dataset.status!=="paid")){
       calcPayrollRow(row);const val=k=>Math.max(0,Number(row.querySelector('[data-deduction="'+k+'"]').value||0));
       const payload={paid_days:Math.min(Number($("payrollWorkingDays").value||currentPayrollRun.working_days),Math.max(0,Number(row.querySelector("[data-paid-days]").value||0))),basic_amount:Number(row.dataset.basicPay),hra_amount:Number(row.dataset.hraPay),allowances_amount:Number(row.dataset.allowPay),pf_deduction:val("pf"),esi_deduction:val("esi"),professional_tax:val("pt"),tds_deduction:val("tds"),other_deduction:val("other"),net_salary:Number(row.dataset.netPay),payment_mode:row.querySelector("[data-payment-mode]").value};
@@ -1532,9 +1538,16 @@
     const data = {};
     for (const table of BACKUP_TABLES) {
       const orderColumn = table === "businesses" ? "owner_id" : "id";
-      const rows = await fetchAllRows(() => client.from(table)
-        .select("*").eq("owner_id", businessOwnerId).order(orderColumn, { ascending: true }));
-      data[table] = rows;
+      try {
+        const rows = await fetchAllRows(() => client.from(table)
+          .select("*").eq("owner_id", businessOwnerId).order(orderColumn, { ascending: true }));
+        data[table] = rows;
+      } catch (error) {
+        // Keep older deployments' backups working until the optional payroll migration is applied.
+        if (/^payroll_(employees|runs|items)$/.test(table) && /PGRST205|does not exist|schema cache|not found/i.test(String(error?.code || "")+" "+String(error?.message || ""))) {
+          data[table] = [];
+        } else throw error;
+      }
     }
     return { format:"om-traders-backup", version:1, ownerId:businessOwnerId, createdAt:new Date().toISOString(), data };
   }
