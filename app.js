@@ -1878,6 +1878,16 @@
   $("accountLedgerForm").addEventListener("submit", saveAccountingLedger);
   $("accountLedgerSearch")?.addEventListener("input", renderAccountingLedgers);
   $("accountingVoucherForm").addEventListener("submit", saveAccountingVoucher);
+  document.querySelectorAll("[data-open-voucher-type]").forEach(button => {
+    button.addEventListener("click", () => {
+      if (!hasPermission("vouchers")) return alert("आपको Accounting Voucher बनाने की अनुमति नहीं है।");
+      const type=button.dataset.openVoucherType;
+      $("accountingVoucherType").value=type;
+      showPage("voucherBook");
+      $("accountingVoucherNo").focus();
+      setMessage("accountingVoucherMessage",(type==="payment"?"Payment":"Receipt")+" Voucher चुना गया है। Voucher No., Date और Ledger Entries भरें।");
+    });
+  });
   document.querySelectorAll("[data-accounting-voucher-preset]").forEach(button => {
     button.addEventListener("click", () => applyAccountingVoucherPreset(button.dataset.accountingVoucherPreset));
   });
@@ -2067,8 +2077,8 @@
       case "f7": if (can("vouchers")) { event.preventDefault(); go("voucherBook", "accountingVoucherNo"); } break;
       case "f8": event.preventDefault(); chooseInvoice("sale"); break;
       case "f9": event.preventDefault(); chooseInvoice("purchase"); break;
-      case "f5": event.preventDefault(); chooseTransaction("payment"); break;
-      case "f6": event.preventDefault(); chooseTransaction("receipt"); break;
+      case "f5": if (can("vouchers")) { event.preventDefault(); $("accountingVoucherType").value="payment"; go("voucherBook", "accountingVoucherNo"); } break;
+      case "f6": if (can("vouchers")) { event.preventDefault(); $("accountingVoucherType").value="receipt"; go("voucherBook", "accountingVoucherNo"); } break;
       case "f4":
         event.preventDefault();
         go("masters", can("parties") ? "partyName" : (can("stock") ? "productName" : null));
