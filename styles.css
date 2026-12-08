@@ -382,3 +382,4 @@ th{background:#eaf4f5;color:#285366}
 #payroll .payroll-net{font-weight:800;color:#12665f}
 #payroll .payroll-table-wrap td{vertical-align:middle}
 @media(max-width:720px){#payroll .payroll-summary-grid{grid-template-columns:1fr}#payroll .payroll-run-controls{grid-template-columns:1fr}}
+
