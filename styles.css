@@ -383,3 +383,15 @@ th{background:#eaf4f5;color:#285366}
 #payroll .payroll-table-wrap td{vertical-align:middle}
 @media(max-width:720px){#payroll .payroll-summary-grid{grid-template-columns:1fr}#payroll .payroll-run-controls{grid-template-columns:1fr}}
 
+
+
+/* Unified Vouchers menu: keep every transaction entry under one primary item. */
+.tally-menu-dropdown{position:relative;flex:0 0 auto;align-self:stretch;display:flex;align-items:center}
+.tally-menu-dropdown>summary{list-style:none;cursor:pointer;white-space:nowrap;color:#fff;padding:12px clamp(9px,1.15vw,17px);font-size:12px;font-weight:700;letter-spacing:.1px;border-right:1px solid #ffffff20}
+.tally-menu-dropdown>summary::-webkit-details-marker{display:none}
+.tally-menu-dropdown>summary::after{content:" ▾";font-size:10px}
+.tally-menu-dropdown[open]>summary,.tally-menu-dropdown>summary:hover,.tally-menu-dropdown>summary:focus{background:var(--ln-teal,#0bb7aa);color:#062b31;outline:none}
+.tally-menu-submenu{position:absolute;z-index:1000;top:100%;left:0;min-width:255px;padding:6px;background:#142844;border:1px solid #ffffff30;border-radius:0 0 9px 9px;box-shadow:0 12px 28px #061a2b55;display:grid}
+.tally-menu-submenu a{display:block;flex:none;padding:10px 12px;border:0;border-radius:5px;color:#fff;text-decoration:none;font-size:12px;white-space:normal}
+.tally-menu-submenu a:hover,.tally-menu-submenu a:focus,.tally-menu-submenu a.active{background:#0bb7aa;color:#062b31}
+@media(max-width:700px){.tally-menu-dropdown{flex:0 0 auto}.tally-menu-submenu{position:fixed;top:auto;left:8px;right:8px;min-width:0}}
