@@ -2117,6 +2117,9 @@
     $("appView").classList.add("page-mode");
     $("appView").classList.toggle("gateway-mode", id === "gateway");
     target.scrollTop = 0;
+    if (id === "accountingReports" && currentUser) {
+      loadAccountingReports().catch(e => setMessage("accountingReportsMessage", "Accounting Reports could not be loaded: " + (e.message || "Database error"), true));
+    }
   }
   // Keep browser/Android Back and Forward in sync with Tally-style page navigation.
   window.addEventListener("popstate", () => {
