@@ -1057,7 +1057,7 @@
     $("payrollEmployeeCount").textContent=payrollEmployeesCache.filter(e=>e.is_active).length.toLocaleString("en-IN");
   }
   async function loadPayrollRun(run){
-    currentPayrollRun=run;$("payrollMonth").value=String(run.pay_month).slice(0,10);$("payrollWorkingDays").value=run.working_days;
+    currentPayrollRun=run;$("payrollMonth").value=String(run.pay_month).slice(0,7);$("payrollWorkingDays").value=run.working_days;
     const {data,error}=await client.from("payroll_items").select("*").eq("owner_id",businessOwnerId).eq("payroll_run_id",run.id).order("employee_code");
     if(error)throw error;payrollItemsCache=data||[];renderPayrollRun();
   }
