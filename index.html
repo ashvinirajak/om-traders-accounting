@@ -448,10 +448,11 @@
         <article class="panel">
           <form id="accountingVoucherForm" class="invoice-form">
             <div class="form-row">
-              <div><label for="accountingVoucherType">Voucher Type</label><select id="accountingVoucherType"><option value="journal">Journal</option><option value="contra">Contra</option><option value="payment">Payment</option><option value="receipt">Receipt</option></select></div>
+              <div><label for="accountingVoucherType">Voucher Type</label><select id="accountingVoucherType"><option value="receipt">Receipt</option><option value="payment">Payment</option><option value="contra">Contra</option><option value="journal">Journal</option><option value="debit_note">Debit Note</option><option value="credit_note">Credit Note</option></select></div>
               <div><label for="accountingVoucherNo">Voucher No. *</label><input id="accountingVoucherNo" maxlength="50" required placeholder="जैसे JV-001"></div>
               <div><label for="accountingVoucherDate">Date *</label><input id="accountingVoucherDate" type="date" required></div>
             </div>
+            <p class="hint">एक ही Voucher Entry में Receipt, Payment, Contra, Journal, Debit Note और Credit Note चुनें। Debit Note: Supplier / Purchase Return entry; Credit Note: Customer / Sales Return entry. सही Ledger और Debit-Credit स्वयं जाँचें।</p>
             <label for="accountingVoucherNarration">Narration</label><input id="accountingVoucherNarration" maxlength="500" placeholder="लेन-देन का विवरण">
             <div class="ledger-actions" aria-label="Quick voucher templates"><button class="secondary" type="button" data-accounting-voucher-preset="expense-cash">Expense (Cash)</button><button class="secondary" type="button" data-accounting-voucher-preset="expense-bank">Expense (Bank)</button><button class="secondary" type="button" data-accounting-voucher-preset="capital-cash">Capital Introduced (Cash)</button><button class="secondary" type="button" data-accounting-voucher-preset="capital-bank">Capital Introduced (Bank)</button></div><p class="hint">Quick template केवल Ledger चुनता है। वास्तविक राशि भरकर दोनों पक्ष जाँचें; Save & Post से पहले तारीख, narration और voucher number सत्यापित करें।</p>
             <div class="panel-heading"><h3>Ledger Entries</h3><button id="addAccountingVoucherLine" class="secondary" type="button">+ Add Ledger</button></div>
