@@ -1049,7 +1049,16 @@
     if(currentRole!=="admin"||currentUser?.id!==businessOwnerId)return;
     if(!$("payrollMonth").value)$("payrollMonth").value=payrollToday();
     const {data,error}=await client.from("payroll_employees").select("id,employee_code,full_name,designation,joining_date,monthly_basic,monthly_hra,monthly_allowances,is_active").eq("owner_id",businessOwnerId).order("employee_code");
-    if(error)throw error;payrollEmployeesCache=data||[];renderPayrollEmployees();
+    if(error){
+      if(/PGRST205|does not exist|schema cache|not found/i.test(String(error.code||"")+" "+String(error.message||""))){
+        $("payrollEmployeeRows").innerHTML='<tr><td colspan="7">Payroll database migration लागू होने की प्रतीक्षा है।</td></tr>';
+        setMessage("payrollEmployeeMessage","पहले Supabase SQL Editor में 20261208_salary_payroll.sql migration लागू करें।",true);
+        setMessage("payrollRunMessage","Payroll database तैयार नहीं है। Migration लागू होने के बाद यहाँ Salary Run बनेगी।",true);
+        return;
+      }
+      throw error;
+    }
+    payrollEmployeesCache=data||[];renderPayrollEmployees();
     if(currentPayrollRun){const {data:run,error:runError}=await client.from("payroll_runs").select("id,pay_month,working_days,status").eq("owner_id",businessOwnerId).eq("id",currentPayrollRun.id).maybeSingle();if(runError)throw runError;if(run)await loadPayrollRun(run);}
   }
   function renderPayrollEmployees(){
@@ -2076,6 +2085,7 @@
     const allowed = {
       gateway: true, dashboardPage: true,
       employeeManagement: currentRole === "admin" && currentUser?.id === businessOwnerId,
+      payroll: currentRole === "admin" && currentUser?.id === businessOwnerId,
       masters: hasPermission("parties") || hasPermission("stock") || hasPermission("sales") || hasPermission("purchase"),
       billing: hasPermission("sales") || hasPermission("purchase"),
       salesRegister: hasPermission("sales"),
