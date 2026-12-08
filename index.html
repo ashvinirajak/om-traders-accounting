@@ -43,7 +43,7 @@
         <div class="topbar-actions"><button id="appRefreshButton" class="secondary" type="button" aria-label="Refresh app" title="App Refresh">↻ Refresh</button><button id="logoutButton" class="secondary" type="button">Logout</button></div>
       </header>
       <div id="appStatusNotice" class="notice hidden" role="status" aria-live="polite"></div>
-      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#salesRegister">Sales Register</a><a href="#purchaseRegister">Purchase Register</a><a href="#stockRegister">Stock Register</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#employeeManagement">Employees</a></nav>
+      <nav class="tally-menu" aria-label="मुख्य मेनू"><a href="#gateway">Gateway</a><a href="#dashboardPage">Dashboard</a><a href="#masters">Masters</a><a href="#billing">Sales / Purchase</a><a href="#salesRegister">Sales Register</a><a href="#purchaseRegister">Purchase Register</a><a href="#stockRegister">Stock Register</a><a href="#voucherBook">A/C Vouchers</a><a href="#accounts">Banking</a><a href="#ledger">Ledgers</a><a href="#daybook">Day Book</a><a href="#reports">Overview</a><a href="#accountingReports">A/C Reports</a><a href="#gstReturns">GST Returns</a><a href="#gstTools">GST Tools</a><a href="#backups">Data Backup</a><a href="#payroll">Salary Payroll</a><a href="#employeeManagement">Employees</a></nav>
       <dialog id="goToDialog" class="go-to-dialog" aria-labelledby="goToTitle">
         <div class="go-to-heading"><h2 id="goToTitle">Go To</h2><button id="goToClose" class="secondary" type="button" aria-label="Close Go To">Close</button></div>
         <label for="goToSearch">किस मॉड्यूल में जाना है?</label>
@@ -183,6 +183,7 @@
           <section class="erp-module-group erp-utility-group">
             <div class="erp-group-title"><span class="erp-group-symbol">04</span><div><b>BUSINESS UTILITIES</b><small>टीम और डेटा प्रबंधन</small></div></div>
             <div class="erp-module-grid">
+              <a class="erp-module-card" href="#payroll"><span class="erp-module-icon">₹</span><span><b>Salary & Payroll</b><small>Monthly salary, deductions और payslips</small></span><i>→</i></a>
               <a class="erp-module-card" href="#employeeManagement"><span class="erp-module-icon">♙</span><span><b>Employees</b><small>Staff और permissions</small></span><i>→</i></a>
               <a class="erp-module-card" href="#backups"><span class="erp-module-icon">⤓</span><span><b>Data Backup</b><small>बिज़नेस डेटा सुरक्षित रखें</small></span><i>→</i></a>
               <a class="erp-module-card" href="#gstTools"><span class="erp-module-icon">⌕</span><span><b>Go To & Shortcuts</b><small>तेजी से मॉड्यूल खोलें · Ctrl+K</small></span><i>→</i></a>
@@ -525,6 +526,27 @@
         </div>
       </section>
 
+      <section class="workspace" id="payroll">
+        <div class="section-heading"><div><p class="eyebrow">PEOPLE & PAYROLL</p><h2>Salary & Payroll</h2><p class="hint">Confidential module • केवल Business Owner/Admin</p></div><span class="role-tag">Owner Only</span></div>
+        <article class="panel"><h3>Payroll Employee Master</h3>
+          <form id="payrollEmployeeForm" class="entry-form">
+            <div class="form-row"><div><label for="payrollEmployeeCode">Employee Code *</label><input id="payrollEmployeeCode" required maxlength="24" placeholder="EMP001"></div><div><label for="payrollEmployeeName">Employee Name *</label><input id="payrollEmployeeName" required maxlength="120" placeholder="Employee का नाम"></div></div>
+            <div class="form-row"><div><label for="payrollDesignation">Designation</label><input id="payrollDesignation" maxlength="80" placeholder="जैसे Sales Executive"></div><div><label for="payrollJoiningDate">Joining Date</label><input id="payrollJoiningDate" type="date"></div></div>
+            <div class="form-row"><div><label for="payrollBasic">Monthly Basic Salary (₹)</label><input id="payrollBasic" type="number" min="0" step="0.01" value="0" required></div><div><label for="payrollHra">Monthly HRA (₹)</label><input id="payrollHra" type="number" min="0" step="0.01" value="0" required></div></div>
+            <div class="form-row"><div><label for="payrollAllowances">Other Monthly Allowances (₹)</label><input id="payrollAllowances" type="number" min="0" step="0.01" value="0" required></div><div class="hint">PF, ESI, PT, TDS और अन्य कटौती Payroll Run में manually दर्ज करें।</div></div>
+            <div><button id="payrollEmployeeSave" class="primary" type="submit">Save Employee</button><p id="payrollEmployeeMessage" class="message" role="status"></p></div>
+          </form>
+        </article>
+        <article class="panel"><div class="panel-heading"><h3>Payroll Employees</h3><span class="hint"><strong id="payrollEmployeeCount">0</strong> Active</span></div><div class="table-wrap"><table><thead><tr><th>Code</th><th>Employee</th><th>Basic / Month</th><th>HRA / Month</th><th>Allowance / Month</th><th>Status</th><th>Action</th></tr></thead><tbody id="payrollEmployeeRows"><tr><td colspan="7">Payroll employees लोड हो रहे हैं…</td></tr></tbody></table></div></article>
+        <article class="panel"><h3>Monthly Payroll Processing</h3>
+          <div class="form-row payroll-run-controls"><div><label for="payrollMonth">Salary Month</label><input id="payrollMonth" type="month"></div><div><label for="payrollWorkingDays">Working Days in Month</label><input id="payrollWorkingDays" type="number" min="1" max="31" step="1" value="26"></div></div>
+          <div class="ledger-actions"><button id="payrollLoadRun" class="primary" type="button">Create / Load Payroll</button><button id="payrollSaveButton" class="secondary" type="button" disabled>Save Salary Details</button></div>
+          <p id="payrollRunMessage" class="message" role="status">महीना चुनें और Payroll Run खोलें।</p>
+          <div class="payroll-summary-grid"><div class="stat-card"><span>Net Salary Total</span><strong id="payrollNetTotal">₹0.00</strong></div><div class="stat-card"><span>Paid Salary</span><strong id="payrollPaidTotal">₹0.00</strong></div><div class="stat-card"><span>Pending Salary</span><strong id="payrollPendingTotal">₹0.00</strong></div></div>
+          <h3 id="payrollRunTitle">Salary Register</h3><div class="table-wrap payroll-table-wrap"><table><thead><tr><th>Employee</th><th>Paid Days</th><th>Basic Pay</th><th>HRA</th><th>Allowance</th><th>PF</th><th>ESI</th><th>PT</th><th>TDS</th><th>Other Deduction</th><th>Net Salary</th><th>Status</th><th>Payment / Payslip</th></tr></thead><tbody id="payrollRows"><tr><td colspan="13">इस महीने की Payroll Run अभी नहीं बनी है।</td></tr></tbody></table></div>
+          <p class="hint">वेतन अनुपात Paid Days / Working Days के आधार पर निकलेगा। PF/ESI/PT/TDS की वैधानिक दरें स्वतः लागू नहीं होतीं; कटौतियाँ Payroll Run में जाँचकर दर्ज करें। Paid दर्ज करने से Salary Register अपडेट होगा, Cash/Bank ledger में स्वतः voucher नहीं बनेगा।</p>
+        </article>
+      </section>
       <section class="workspace" id="employeeManagement">
         <div class="section-heading"><div><p class="eyebrow">TEAM ACCESS</p><h2>Employee Management</h2></div><button id="refreshEmployees" class="secondary" type="button">Refresh List</button></div>
         <article class="panel">
