@@ -1422,7 +1422,7 @@
 
     const rows = [
       ...(manual.data || []).map(v => ({
-        id:v.id, source:"manual", date:v.voucher_date, number:v.voucher_no, type:v.voucher_type.toUpperCase(),
+        id:v.id, source:"manual", date:v.voucher_date, number:v.voucher_no, type:({journal:"JOURNAL",contra:"CONTRA",payment:"PAYMENT",receipt:"RECEIPT",debit_note:"DEBIT NOTE",credit_note:"CREDIT NOTE"}[v.voucher_type] || v.voucher_type.toUpperCase()),
         narration:v.narration || "Manual accounting voucher",
         debit:Number(v.total_debit || 0), credit:Number(v.total_credit || 0), status:v.status
       })),
