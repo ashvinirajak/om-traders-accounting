@@ -431,14 +431,6 @@
       <section class="workspace" id="voucherBook">
         <div class="section-heading"><div><p class="eyebrow">ACCOUNTING VOUCHERS</p><h2>Journal • Contra • Payment • Receipt</h2></div><span class="muted">Balanced double-entry posting</span></div>
         <article class="panel">
-          <h3>Voucher Entry — नया Voucher चुनें</h3>
-          <div class="voucher-launch-grid">
-            <button class="voucher-launch payment-voucher" type="button" data-open-voucher-type="payment"><span>↗</span><strong>Payment Voucher</strong><small>Cash / Bank से भुगतान दर्ज करें</small><kbd>F5</kbd></button>
-            <button class="voucher-launch receipt-voucher" type="button" data-open-voucher-type="receipt"><span>↙</span><strong>Receipt Voucher</strong><small>Cash / Bank में प्राप्ति दर्ज करें</small><kbd>F6</kbd></button>
-          </div>
-          <p class="hint">इन विकल्पों से नीचे Voucher Entry खुलेगी। संबंधित Cash/Bank और Party/Expense Ledger चुनकर Debit-Credit बराबर करें।</p>
-        </article>
-        <article class="panel">
           <div class="panel-heading"><h3>Chart of Accounts — Ledger Master</h3><span class="hint">Owner only • Existing ledgers remain unchanged</span></div>
           <form id="accountLedgerForm" class="invoice-form">
             <div class="form-row">
@@ -456,7 +448,7 @@
         <article class="panel">
           <form id="accountingVoucherForm" class="invoice-form">
             <div class="form-row">
-              <div><label for="accountingVoucherType">Voucher Type</label><select id="accountingVoucherType"><option value="journal">Journal</option><option value="contra">Contra</option><option value="payment">Payment</option><option value="receipt">Receipt</option></select></div>
+              <div><label for="accountingVoucherType">Voucher Type</label><select id="accountingVoucherType"><option value="receipt">Receipt</option><option value="payment">Payment</option><option value="contra">Contra</option><option value="journal">Journal</option><option value="debit_note">Debit Note</option><option value="credit_note">Credit Note</option></select></div>
               <div><label for="accountingVoucherNo">Voucher No. *</label><input id="accountingVoucherNo" maxlength="50" required placeholder="जैसे JV-001"></div>
               <div><label for="accountingVoucherDate">Date *</label><input id="accountingVoucherDate" type="date" required></div>
             </div>
