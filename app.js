@@ -150,8 +150,8 @@
     const canReadProducts = hasPermission("stock") || hasPermission("sales") || hasPermission("purchase");
     const [business, sales, purchases, customers, products] = await Promise.all([
       client.from("businesses").select("business_name,address,phone,gstin").eq("owner_id", businessOwnerId).maybeSingle(),
-      hasPermission("sales") ? fetchAllRows(() => client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})) : Promise.resolve({data:[],error:null}),
-      hasPermission("purchase") ? fetchAllRows(() => client.from("invoices").select("total_amount").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})) : Promise.resolve({data:[],error:null}),
+      hasPermission("sales") ? fetchAllRows(() => client.from("invoices").select("total_amount,invoice_date").eq("owner_id", businessOwnerId).eq("invoice_type", "sale").eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})) : Promise.resolve({data:[],error:null}),
+      hasPermission("purchase") ? fetchAllRows(() => client.from("invoices").select("total_amount,invoice_date").eq("owner_id", businessOwnerId).eq("invoice_type", "purchase").eq("status", "posted").order("invoice_date")).then(data=>({data,error:null})) : Promise.resolve({data:[],error:null}),
       canReadParties ? client.from("parties").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId).in("party_type", ["customer", "both"]) : Promise.resolve({data:[],count:0,error:null}),
       canReadProducts ? client.from("products").select("id", { count: "exact", head: true }).eq("owner_id", businessOwnerId) : Promise.resolve({data:[],count:0,error:null})
     ]);
@@ -169,7 +169,47 @@
     $("customerCount").textContent = customers.count || 0;
     $("productCount").textContent = products.count || 0;
     $("roleTag").textContent = currentRole === "admin" ? "Admin" : "Employee";
+    renderDashboardAnalytics(sales.data || [], purchases.data || []);
   }
+
+  function renderDashboardAnalytics(salesRows, purchaseRows) {
+    const period = Math.max(1, Number($("dashboardPeriod")?.value || 6));
+    const now = new Date();
+    const buckets = [];
+    for (let offset = period - 1; offset >= 0; offset--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      buckets.push({ key: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"),
+        label: date.toLocaleDateString("en-US", { month: "short" }), sales: 0, purchases: 0 });
+    }
+    const bucketMap = new Map(buckets.map(bucket => [bucket.key, bucket]));
+    const addRows = (rows, key) => rows.forEach(row => {
+      if (!row.invoice_date) return;
+      const date = new Date(row.invoice_date + "T00:00:00");
+      if (Number.isNaN(date.getTime())) return;
+      const bucket = bucketMap.get(date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"));
+      if (bucket) bucket[key] += Number(row.total_amount || 0);
+    });
+    addRows(salesRows, "sales");
+    addRows(purchaseRows, "purchases");
+    const selectedSales = salesRows.filter(row => row.invoice_date && bucketMap.has(String(row.invoice_date).slice(0, 7)));
+    const selectedPurchases = purchaseRows.filter(row => row.invoice_date && bucketMap.has(String(row.invoice_date).slice(0, 7)));
+    const sum = rows => rows.reduce((total, row) => total + Number(row.total_amount || 0), 0);
+    $("chartSalesTotal").textContent = money(sum(selectedSales));
+    $("chartPurchaseTotal").textContent = money(sum(selectedPurchases));
+    $("chartSalesCount").textContent = String(selectedSales.length);
+    $("chartPurchaseCount").textContent = String(selectedPurchases.length);
+    const maxValue = Math.max(1, ...buckets.flatMap(bucket => [bucket.sales, bucket.purchases]));
+    $("dashboardTrendChart").innerHTML = buckets.map(bucket => {
+      const salesHeight = Math.max(2, bucket.sales / maxValue * 100);
+      const purchaseHeight = Math.max(2, bucket.purchases / maxValue * 100);
+      return '<div class="trend-month"><div class="trend-bars"><span class="trend-bar trend-bar-sales" style="height:' + salesHeight.toFixed(2) + '%" title="Sales ' + escapeHtml(money(bucket.sales)) + '"></span><span class="trend-bar trend-bar-purchase" style="height:' + purchaseHeight.toFixed(2) + '%" title="Purchase ' + escapeHtml(money(bucket.purchases)) + '"></span></div><span class="trend-month-label">' + escapeHtml(bucket.label) + '</span></div>';
+    }).join("");
+  }
+
+  $("dashboardPeriod")?.addEventListener("change", () => {
+    // Re-load only the dashboard's verified posted invoice data for the selected period.
+    loadDashboard().catch(error => showAppStatus("Dashboard refresh failed: " + formatError(error), true));
+  });
 
   async function fetchAllRows(buildQuery, pageSize = 500) {
     const rows = [];
