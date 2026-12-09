@@ -464,3 +464,66 @@ body{background:radial-gradient(ellipse at 10% 0%,#f8fbff 0,#edf2f7 55%,#e7eef6 
 @media(max-width:1000px){#appView.page-mode .tally-gateway-body{grid-template-columns:1fr;gap:12px}#appView.page-mode .tally-function-pane{flex-direction:row}#appView.page-mode .tally-function-pane a{min-width:85px}#appView.page-mode>.page-screen.is-active{padding:14px}}
 @media(max-width:700px){#appView.page-mode .topbar{padding:10px 12px}#appView.page-mode .tally-menu a{padding:12px 13px}#appView.page-mode .tally-menu-content{grid-template-columns:1fr}#appView.page-mode .tally-gateway-body{padding:12px}#appView.page-mode>.page-screen.is-active{padding:12px 10px 24px}}
 @media(min-width:1100px){#appView.page-mode .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#appView.page-mode .workspace-grid,#appView.page-mode .data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Premium ERP Command Center dashboard analytics */
+#appView.page-mode .dashboard-page{max-width:1760px;margin:0 auto;width:100%;box-sizing:border-box}
+#appView.page-mode .dashboard-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 26px;margin:12px 0 18px;border:1px solid #d8e4ee;border-radius:16px;background:linear-gradient(115deg,#fff 0%,#edf7f7 100%);box-shadow:0 8px 26px #10213d09}
+#appView.page-mode .dashboard-intro-copy{min-width:0}
+#appView.page-mode .dashboard-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#0e9f9a;box-shadow:0 0 0 4px #0e9f9a20;margin-right:8px}
+#appView.page-mode .dashboard-kicker{font-size:10px;letter-spacing:1.5px;font-weight:850;color:#0b8985}
+#appView.page-mode .dashboard-intro h2{font-size:25px;margin:10px 0 5px;color:#10213d}
+#appView.page-mode .dashboard-intro p{margin:0;color:#6d7d91;font-size:13px}
+#appView.page-mode .dashboard-primary-action{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:11px;background:linear-gradient(110deg,#0c918d,#12aaa0);color:#fff;text-decoration:none;box-shadow:0 7px 16px #0e9f9a2b;flex-shrink:0}
+#appView.page-mode .dashboard-primary-action>span:first-child{font-size:25px}
+#appView.page-mode .dashboard-primary-action b,#appView.page-mode .dashboard-primary-action small{display:block}
+#appView.page-mode .dashboard-primary-action small{font-size:10px;color:#d9fffb;margin-top:3px}
+#appView.page-mode .dashboard-primary-action i{font-style:normal;font-size:19px}
+#appView.page-mode .dashboard-section-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 2px 10px}
+#appView.page-mode .dashboard-section-label>div{display:flex;align-items:center;gap:9px}
+#appView.page-mode .dashboard-section-label>div span{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#dff3f1;color:#087c79;font-size:10px;font-weight:850}
+#appView.page-mode .dashboard-section-label b{font-size:11px;letter-spacing:1.1px;color:#31516d}
+#appView.page-mode .dashboard-section-label>small{font-size:11px;color:#8190a2}
+#appView.page-mode #dashboardStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:transparent;border:0;margin:0}
+#appView.page-mode #dashboardStats .stat-card{position:relative;overflow:hidden;border:1px solid #dce5ef;border-radius:13px;padding:17px 18px;box-shadow:0 5px 18px #10213d08}
+#appView.page-mode #dashboardStats .stat-card:after{content:"";position:absolute;right:-18px;top:-24px;width:78px;height:78px;border-radius:50%;background:#e4f6f4}
+#appView.page-mode #dashboardStats .stat-card strong{display:block;font-size:25px;margin:7px 0;color:#10213d;position:relative;z-index:1}
+#appView.page-mode #dashboardStats .stat-card span{font-size:11px;color:#667b91;font-weight:750}
+#appView.page-mode #dashboardStats .stat-card small{font-size:10px;color:#8795a6}
+#appView.page-mode #dashboardStats .stat-sales{border-top:3px solid #0e9f9a}
+#appView.page-mode #dashboardStats .stat-purchases{border-top:3px solid #d9a441}
+#appView.page-mode .dashboard-analytics,#appView.page-mode .dashboard-quick-actions{margin-top:22px}
+#appView.page-mode .analytics-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 12px}
+#appView.page-mode .analytics-heading .eyebrow{font-size:9px;color:#0b918b;letter-spacing:1.3px;font-weight:850;margin:0 0 4px}
+#appView.page-mode .analytics-heading h2{font-size:18px;color:#183d5e;margin:0}
+#appView.page-mode .analytics-heading p{font-size:11px;color:#7b8b9d;margin:4px 0 0}
+#appView.page-mode .analytics-period{display:grid;gap:5px;font-size:10px;color:#718196;font-weight:750}
+#appView.page-mode .analytics-period select{min-width:145px;padding:8px 10px;font-size:11px}
+#appView.page-mode .analytics-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(245px,.8fr);gap:13px}
+#appView.page-mode .analytics-card{min-width:0;border:1px solid #dce5ef;border-radius:13px;background:#fff;padding:17px;box-shadow:0 5px 18px #10213d08}
+#appView.page-mode .analytics-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#appView.page-mode .analytics-card-heading b{display:block;font-size:13px;color:#183d5e}
+#appView.page-mode .analytics-card-heading small{display:block;font-size:10px;color:#8795a6;margin-top:4px}
+#appView.page-mode .analytics-legend{display:flex;align-items:center;gap:6px;font-size:9px;color:#718196}
+#appView.page-mode .analytics-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-left:6px}
+#appView.page-mode .legend-sales{background:#0e9f9a}
+#appView.page-mode .legend-purchase{background:#d9a441}
+#appView.page-mode .trend-chart{height:205px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:end;gap:clamp(5px,1.3vw,15px);padding:20px 8px 0;border-bottom:1px solid #e8eef5}
+#appView.page-mode .trend-month{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px}
+#appView.page-mode .trend-bars{height:100%;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px;border-bottom:0}
+#appView.page-mode .trend-bar{display:block;width:min(22px,38%);min-height:2px;border-radius:4px 4px 0 0;transition:height .25s ease}
+#appView.page-mode .trend-bar-sales{background:linear-gradient(180deg,#27c3b5,#0e918d)}
+#appView.page-mode .trend-bar-purchase{background:linear-gradient(180deg,#f0c46b,#c28a27)}
+#appView.page-mode .trend-month-label{font-size:9px;color:#8291a2}
+#appView.page-mode .chart-empty{grid-column:1/-1;align-self:center;text-align:center;color:#8795a6;font-size:12px}
+#appView.page-mode .analytics-summary-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 0;border-bottom:1px solid #edf1f5;font-size:11px;color:#718196}
+#appView.page-mode .analytics-summary-row strong{font-size:12px;color:#183d5e;font-variant-numeric:tabular-nums}
+#appView.page-mode .analytics-footnote{font-size:10px;line-height:1.5;color:#8996a5;margin:13px 0 0}
+#appView.page-mode .quick-action-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#appView.page-mode .quick-action-grid a{display:grid;gap:5px;align-content:start;padding:13px;border:1px solid #dce5ef;border-radius:11px;background:#fff;color:#183d5e;text-decoration:none;box-shadow:0 4px 14px #10213d06}
+#appView.page-mode .quick-action-grid a:hover{border-color:#8bd7d0;background:#f3fbfa;transform:translateY(-1px)}
+#appView.page-mode .quick-action-grid a>span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#e4f6f4;color:#087c79;font-size:19px;font-weight:800}
+#appView.page-mode .quick-action-grid a b{font-size:11px}
+#appView.page-mode .quick-action-grid a small{font-size:9px;color:#8996a5}
+@media(max-width:1100px){#appView.page-mode .quick-action-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#appView.page-mode .analytics-grid{grid-template-columns:1fr}}
+@media(max-width:700px){#appView.page-mode .dashboard-intro{align-items:flex-start;flex-direction:column;padding:17px}.dashboard-intro h2{font-size:21px}#appView.page-mode #dashboardStats{grid-template-columns:repeat(2,minmax(0,1fr))}#appView.page-mode .dashboard-section-label{align-items:flex-start;flex-direction:column}#appView.page-mode .quick-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#appView.page-mode .trend-chart{height:175px;gap:3px;padding-left:0;padding-right:0}#appView.page-mode .analytics-card{padding:13px}#appView.page-mode .analytics-heading{align-items:flex-start;flex-direction:column}#appView.page-mode .analytics-period select{width:100%}}
