@@ -2177,6 +2177,10 @@
     if (id === "voucherBook" && !hasPermission("vouchers")) return;
     event.preventDefault();
     showPage(id);
+    const focusTarget = link.dataset.focusTarget;
+    if (focusTarget && $(focusTarget) && !$(focusTarget).disabled && !$(focusTarget).hidden) {
+      window.setTimeout(() => $(focusTarget).focus({ preventScroll: true }), 180);
+    }
     const dashboardAction = link.dataset.dashboardAction;
     if (dashboardAction === "sale" || dashboardAction === "purchase") {
       const invoiceType = $("invoiceType");
