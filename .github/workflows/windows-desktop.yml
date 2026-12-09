@@ -8,6 +8,9 @@ on:
       - feat/om-traders-browser-windows-desktop
     paths:
       - "desktop/**"
+      - "index.html"
+      - "app.js"
+      - "styles.css"
       - ".github/workflows/windows-desktop.yml"
 
 permissions:
@@ -26,6 +29,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate application JavaScript
+        run: node --check ../app.js
       - name: Install dependencies
         run: npm install
       - name: Build Windows installer
