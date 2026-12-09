@@ -395,3 +395,135 @@ th{background:#eaf4f5;color:#285366}
 .tally-menu-submenu a{display:block;flex:none;padding:10px 12px;border:0;border-radius:5px;color:#fff;text-decoration:none;font-size:12px;white-space:normal}
 .tally-menu-submenu a:hover,.tally-menu-submenu a:focus,.tally-menu-submenu a.active{background:#0bb7aa;color:#062b31}
 @media(max-width:700px){.tally-menu-dropdown{flex:0 0 auto}.tally-menu-submenu{position:fixed;top:auto;left:8px;right:8px;min-width:0}}
+
+
+/* LekhaNova NovaDesk: responsive browser-first desktop workspace */
+:root{color-scheme:light;--ln-ink:#10213d;--ln-navy:#0c1930;--ln-panel:#142744;--ln-teal:#0e9f9a;--ln-teal-soft:#e4f6f4;--ln-gold:#d9a441;--ln-line:#dce5ef;--ln-muted:#6d7d91}
+html,body{min-height:100%;background:#edf2f7;color:var(--ln-ink)}
+body{background:radial-gradient(ellipse at 10% 0%,#f8fbff 0,#edf2f7 55%,#e7eef6 100%)}
+.shell{width:min(100%,1920px);padding:0 22px 30px;margin:0 auto}
+#appView.page-mode{height:100dvh;min-height:640px;width:100%;display:flex;flex-direction:column;overflow:hidden;background:#f4f7fb}
+#appView.page-mode .topbar{min-height:70px;padding:12px 22px;background:linear-gradient(110deg,#0b1931,#142d4b);border:0;box-shadow:0 8px 24px #0b19301c}
+#appView.page-mode .brand-mark.small{background:linear-gradient(145deg,#15b8ad,#087d82);color:#fff;border:1px solid #5bd4c8;border-radius:12px}
+#appView.page-mode .brand-lockup strong{font-size:17px;letter-spacing:.3px;color:#fff}
+#appView.page-mode .brand-lockup small{color:#b8c9dc}
+#appView.page-mode .secondary{background:#203b5b;color:#edf7ff;border:1px solid #3c5b7b;border-radius:9px}
+#appView.page-mode .tally-menu{flex:0 0 auto;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;background:#122844;border:0;border-bottom:3px solid var(--ln-teal);padding:0 12px;box-shadow:0 5px 14px #10213d12}
+#appView.page-mode .tally-menu a{flex:0 0 auto;padding:14px 16px;color:#dbe8f6;border:0;border-bottom:3px solid transparent;margin-bottom:-3px;font-size:12px;letter-spacing:.15px}
+#appView.page-mode .tally-menu a:hover,#appView.page-mode .tally-menu a:focus,#appView.page-mode .tally-menu a.active{background:#1c3858;color:#fff;border-bottom-color:#39c6b7}
+#appView.page-mode>.page-screen.is-active{padding:20px 22px 34px;background:#f4f7fb}
+#appView.page-mode .welcome{background:transparent;border:0;padding:8px 0 20px}
+#appView.page-mode .welcome h1{font-size:27px;color:#10213d;letter-spacing:-.5px}
+#appView.page-mode .welcome .eyebrow{color:#0d918d;letter-spacing:1.6px}
+#appView.page-mode .role-tag{background:#e5f5f3;border:1px solid #b6e7e0;color:#087c79}
+#appView.page-mode .gateway-panel{border:1px solid #d7e1ed;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px #10213d0c;background:#fff}
+#appView.page-mode .tally-bluebar{background:linear-gradient(105deg,#10213d,#183d5e);border:0;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+#appView.page-mode .tally-product strong{font-size:20px;color:#fff}
+#appView.page-mode .tally-product span{display:block;color:#9fded8;font-size:9px;letter-spacing:1.6px;margin-top:4px}
+#appView.page-mode .tally-top-actions{display:flex;gap:7px;flex-wrap:wrap}
+#appView.page-mode .tally-top-actions a{padding:8px 10px;border-radius:7px;background:#244565;color:#e9f4ff;text-decoration:none;font-size:11px}
+#appView.page-mode .tally-top-actions a:hover{background:#0d918d}
+#appView.page-mode .tally-top-actions .tally-go{background:#0c9b95;color:#fff}
+#appView.page-mode .tally-gateway-body{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(420px,1.65fr) 100px;gap:18px;padding:22px;background:#f4f7fb}
+#appView.page-mode .tally-company-pane,#appView.page-mode .tally-menu-card{background:#fff;border:1px solid #dce5ef;border-radius:12px;overflow:hidden}
+#appView.page-mode .tally-period{padding:14px 16px;border-bottom:1px solid #e8eef5}
+#appView.page-mode .tally-period span,.tally-list-head{display:block;color:#7a8ba0;font-size:9px;font-weight:800;letter-spacing:1px}
+#appView.page-mode .tally-period strong{display:block;color:#1c3858;font-size:12px;margin-top:7px}
+#appView.page-mode .tally-company-list{padding:15px}
+#appView.page-mode .tally-list-head{display:flex;justify-content:space-between;gap:8px}
+#appView.page-mode .tally-company-row{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding:12px;border-radius:8px;background:#e8f6f4;color:#087c79;font-size:12px}
+#appView.page-mode .tally-menu-card h2{margin:0;padding:16px 18px;background:#eaf2f8;color:#183d5e;font-size:16px;border-bottom:1px solid #dce5ef}
+#appView.page-mode .tally-menu-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+#appView.page-mode .tally-menu-section{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e5edf4;border-radius:9px}
+#appView.page-mode .tally-menu-section>span{font-size:9px;letter-spacing:1.3px;color:#0b918b;font-weight:850;margin-bottom:5px}
+#appView.page-mode .tally-menu-section>a{padding:8px 10px;text-decoration:none;color:#27415d;border-radius:6px;font-size:12px}
+#appView.page-mode .tally-menu-section>a:hover,#appView.page-mode .tally-menu-section>a.tally-selected{background:#e4f6f4;color:#087c79}
+#appView.page-mode .tally-quit button{border:0;background:#fff0ed;color:#b54837;border-radius:6px;padding:9px;text-align:left;font-weight:700}
+#appView.page-mode .tally-function-pane{display:flex;flex-direction:column;gap:8px}
+#appView.page-mode .tally-function-pane a{display:grid;justify-items:center;gap:6px;padding:10px 5px;border:1px solid #dce5ef;border-radius:9px;background:#fff;color:#526b83;text-decoration:none;font-size:10px}
+#appView.page-mode .tally-function-pane kbd{font-size:10px;background:#e9f4f3;border:1px solid #c8e8e3;color:#087c79;padding:4px 7px;border-radius:5px}
+#appView.page-mode .stat-card,#appView.page-mode .module-card,#appView.page-mode .panel,#appView.page-mode .notice{border:1px solid #dce5ef;border-radius:13px;box-shadow:0 5px 18px #10213d08;background:#fff}
+#appView.page-mode .stats-grid,#appView.page-mode .workspace-grid,#appView.page-mode .data-grid{gap:12px;background:transparent;border:0}
+#appView.page-mode .stat-card{padding:18px}
+#appView.page-mode .stat-card strong{color:#10213d;font-size:25px}
+#appView.page-mode .stat-card span{color:#6d7d91}
+#appView.page-mode .section-heading{border:0;border-left:4px solid #0e9f9a;background:#eaf3f8;border-radius:7px;padding:12px 15px;margin-bottom:12px}
+#appView.page-mode .section-heading h2{color:#163a58;font-size:16px}
+#appView.page-mode .panel{padding:17px}
+#appView.page-mode .panel h3{color:#183d5e}
+#appView.page-mode .primary{background:linear-gradient(110deg,#0c918d,#12aaa0);border:0;border-radius:8px;color:white}
+#appView.page-mode input,#appView.page-mode select,#appView.page-mode textarea{border:1px solid #d2deea!important;border-radius:7px!important;background:#fff}
+#appView.page-mode input:focus,#appView.page-mode select:focus,#appView.page-mode textarea:focus{border-color:#0e9f9a!important;box-shadow:0 0 0 3px #0e9f9a1c}
+#appView.page-mode th{background:#eaf2f8;color:#35516d}
+#appView.page-mode td,#appView.page-mode th{border-bottom:1px solid #e8eef5}
+#appView.page-mode .invoice-total,#appView.page-mode .ledger-summary{background:#eaf6f5;border-radius:8px}
+#appView.page-mode .module-card span{background:#e6f5f2;color:#087c79}
+#appView.page-mode .notice{border-left:4px solid #d9a441}
+#appView.page-mode footer{color:#91a0b2}
+@media(min-width:1500px){#appView.page-mode>.page-screen.is-active{padding-left:34px;padding-right:34px}#appView.page-mode .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+@media(max-width:1000px){#appView.page-mode .tally-gateway-body{grid-template-columns:1fr;gap:12px}#appView.page-mode .tally-function-pane{flex-direction:row}#appView.page-mode .tally-function-pane a{min-width:85px}#appView.page-mode>.page-screen.is-active{padding:14px}}
+@media(max-width:700px){#appView.page-mode .topbar{padding:10px 12px}#appView.page-mode .tally-menu a{padding:12px 13px}#appView.page-mode .tally-menu-content{grid-template-columns:1fr}#appView.page-mode .tally-gateway-body{padding:12px}#appView.page-mode>.page-screen.is-active{padding:12px 10px 24px}}
+@media(min-width:1100px){#appView.page-mode .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#appView.page-mode .workspace-grid,#appView.page-mode .data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Premium ERP Command Center dashboard analytics */
+#appView.page-mode .dashboard-page{max-width:1760px;margin:0 auto;width:100%;box-sizing:border-box}
+#appView.page-mode .dashboard-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 26px;margin:12px 0 18px;border:1px solid #d8e4ee;border-radius:16px;background:linear-gradient(115deg,#fff 0%,#edf7f7 100%);box-shadow:0 8px 26px #10213d09}
+#appView.page-mode .dashboard-intro-copy{min-width:0}
+#appView.page-mode .dashboard-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#0e9f9a;box-shadow:0 0 0 4px #0e9f9a20;margin-right:8px}
+#appView.page-mode .dashboard-kicker{font-size:10px;letter-spacing:1.5px;font-weight:850;color:#0b8985}
+#appView.page-mode .dashboard-intro h2{font-size:25px;margin:10px 0 5px;color:#10213d}
+#appView.page-mode .dashboard-intro p{margin:0;color:#6d7d91;font-size:13px}
+#appView.page-mode .dashboard-primary-action{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:11px;background:linear-gradient(110deg,#0c918d,#12aaa0);color:#fff;text-decoration:none;box-shadow:0 7px 16px #0e9f9a2b;flex-shrink:0}
+#appView.page-mode .dashboard-primary-action>span:first-child{font-size:25px}
+#appView.page-mode .dashboard-primary-action b,#appView.page-mode .dashboard-primary-action small{display:block}
+#appView.page-mode .dashboard-primary-action small{font-size:10px;color:#d9fffb;margin-top:3px}
+#appView.page-mode .dashboard-primary-action i{font-style:normal;font-size:19px}
+#appView.page-mode .dashboard-section-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 2px 10px}
+#appView.page-mode .dashboard-section-label>div{display:flex;align-items:center;gap:9px}
+#appView.page-mode .dashboard-section-label>div span{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#dff3f1;color:#087c79;font-size:10px;font-weight:850}
+#appView.page-mode .dashboard-section-label b{font-size:11px;letter-spacing:1.1px;color:#31516d}
+#appView.page-mode .dashboard-section-label>small{font-size:11px;color:#8190a2}
+#appView.page-mode #dashboardStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:transparent;border:0;margin:0}
+#appView.page-mode #dashboardStats .stat-card{position:relative;overflow:hidden;border:1px solid #dce5ef;border-radius:13px;padding:17px 18px;box-shadow:0 5px 18px #10213d08}
+#appView.page-mode #dashboardStats .stat-card:after{content:"";position:absolute;right:-18px;top:-24px;width:78px;height:78px;border-radius:50%;background:#e4f6f4}
+#appView.page-mode #dashboardStats .stat-card strong{display:block;font-size:25px;margin:7px 0;color:#10213d;position:relative;z-index:1}
+#appView.page-mode #dashboardStats .stat-card span{font-size:11px;color:#667b91;font-weight:750}
+#appView.page-mode #dashboardStats .stat-card small{font-size:10px;color:#8795a6}
+#appView.page-mode #dashboardStats .stat-sales{border-top:3px solid #0e9f9a}
+#appView.page-mode #dashboardStats .stat-purchases{border-top:3px solid #d9a441}
+#appView.page-mode .dashboard-analytics,#appView.page-mode .dashboard-quick-actions{margin-top:22px}
+#appView.page-mode .analytics-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 12px}
+#appView.page-mode .analytics-heading .eyebrow{font-size:9px;color:#0b918b;letter-spacing:1.3px;font-weight:850;margin:0 0 4px}
+#appView.page-mode .analytics-heading h2{font-size:18px;color:#183d5e;margin:0}
+#appView.page-mode .analytics-heading p{font-size:11px;color:#7b8b9d;margin:4px 0 0}
+#appView.page-mode .analytics-period{display:grid;gap:5px;font-size:10px;color:#718196;font-weight:750}
+#appView.page-mode .analytics-period select{min-width:145px;padding:8px 10px;font-size:11px}
+#appView.page-mode .analytics-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(245px,.8fr);gap:13px}
+#appView.page-mode .analytics-card{min-width:0;border:1px solid #dce5ef;border-radius:13px;background:#fff;padding:17px;box-shadow:0 5px 18px #10213d08}
+#appView.page-mode .analytics-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#appView.page-mode .analytics-card-heading b{display:block;font-size:13px;color:#183d5e}
+#appView.page-mode .analytics-card-heading small{display:block;font-size:10px;color:#8795a6;margin-top:4px}
+#appView.page-mode .analytics-legend{display:flex;align-items:center;gap:6px;font-size:9px;color:#718196}
+#appView.page-mode .analytics-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-left:6px}
+#appView.page-mode .legend-sales{background:#0e9f9a}
+#appView.page-mode .legend-purchase{background:#d9a441}
+#appView.page-mode .trend-chart{height:205px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:end;gap:clamp(5px,1.3vw,15px);padding:20px 8px 0;border-bottom:1px solid #e8eef5}
+#appView.page-mode .trend-month{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px}
+#appView.page-mode .trend-bars{height:100%;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px;border-bottom:0}
+#appView.page-mode .trend-bar{display:block;width:min(22px,38%);min-height:2px;border-radius:4px 4px 0 0;transition:height .25s ease}
+#appView.page-mode .trend-bar-sales{background:linear-gradient(180deg,#27c3b5,#0e918d)}
+#appView.page-mode .trend-bar-purchase{background:linear-gradient(180deg,#f0c46b,#c28a27)}
+#appView.page-mode .trend-month-label{font-size:9px;color:#8291a2}
+#appView.page-mode .chart-empty{grid-column:1/-1;align-self:center;text-align:center;color:#8795a6;font-size:12px}
+#appView.page-mode .analytics-summary-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 0;border-bottom:1px solid #edf1f5;font-size:11px;color:#718196}
+#appView.page-mode .analytics-summary-row strong{font-size:12px;color:#183d5e;font-variant-numeric:tabular-nums}
+#appView.page-mode .analytics-footnote{font-size:10px;line-height:1.5;color:#8996a5;margin:13px 0 0}
+#appView.page-mode .quick-action-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#appView.page-mode .quick-action-grid a{display:grid;gap:5px;align-content:start;padding:13px;border:1px solid #dce5ef;border-radius:11px;background:#fff;color:#183d5e;text-decoration:none;box-shadow:0 4px 14px #10213d06}
+#appView.page-mode .quick-action-grid a:hover{border-color:#8bd7d0;background:#f3fbfa;transform:translateY(-1px)}
+#appView.page-mode .quick-action-grid a>span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#e4f6f4;color:#087c79;font-size:19px;font-weight:800}
+#appView.page-mode .quick-action-grid a b{font-size:11px}
+#appView.page-mode .quick-action-grid a small{font-size:9px;color:#8996a5}
+@media(max-width:1100px){#appView.page-mode .quick-action-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#appView.page-mode .analytics-grid{grid-template-columns:1fr}}
+@media(max-width:700px){#appView.page-mode .dashboard-intro{align-items:flex-start;flex-direction:column;padding:17px}.dashboard-intro h2{font-size:21px}#appView.page-mode #dashboardStats{grid-template-columns:repeat(2,minmax(0,1fr))}#appView.page-mode .dashboard-section-label{align-items:flex-start;flex-direction:column}#appView.page-mode .quick-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#appView.page-mode .trend-chart{height:175px;gap:3px;padding-left:0;padding-right:0}#appView.page-mode .analytics-card{padding:13px}#appView.page-mode .analytics-heading{align-items:flex-start;flex-direction:column}#appView.page-mode .analytics-period select{width:100%}}

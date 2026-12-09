@@ -134,17 +134,52 @@
       <section class="dashboard-intro">
         <div class="dashboard-intro-copy">
           <span class="dashboard-live-dot"></span><span class="dashboard-kicker">LEKHANOVA · ERP COMMAND CENTER</span>
-          <h2>आपके पूरे बिज़नेस का कंट्रोल पैनल</h2>
-          <p>Transactions, Stock, Accounts, GST और Reports — सभी जरूरी मॉड्यूल एक ही जगह।</p>
+          <h2>Your Business, One Command Center</h2>
+          <p>Transactions, inventory, accounts, GST and reports — all in one workspace.</p>
         </div>
         <a class="dashboard-primary-action" href="#billing"><span>＋</span><span><b>New Transaction</b><small>Sales या Purchase Bill बनाएँ</small></span><i>→</i></a>
       </section>
-      <div class="dashboard-section-label"><div><span>01</span><b>BUSINESS SNAPSHOT</b></div><small>Posted entries और master data का लाइव सारांश</small></div>
+      <div class="dashboard-section-label"><div><span>01</span><b>BUSINESS SNAPSHOT</b></div><small>Live summary of posted entries and master data</small></div>
       <section class="stats-grid" id="dashboardStats">
-        <article class="stat-card"><span>Sales</span><strong id="salesTotal">₹0.00</strong><small>Posted sales invoices</small></article>
-        <article class="stat-card"><span>Purchases</span><strong id="purchaseTotal">₹0.00</strong><small>Posted purchase invoices</small></article>
+        <article class="stat-card stat-sales"><span>Sales</span><strong id="salesTotal">₹0.00</strong><small>Posted sales invoices</small></article>
+        <article class="stat-card stat-purchases"><span>Purchases</span><strong id="purchaseTotal">₹0.00</strong><small>Posted purchase invoices</small></article>
         <article class="stat-card"><span>Customers</span><strong id="customerCount">0</strong><small>Customer accounts</small></article>
         <article class="stat-card"><span>Products</span><strong id="productCount">0</strong><small>Items in stock register</small></article>
+      </section>
+      <section class="dashboard-analytics" aria-label="Business analytics">
+        <div class="analytics-heading">
+          <div><p class="eyebrow">03 · PERFORMANCE</p><h2>Business Analytics</h2><p>Sales and purchase trends based on posted invoices</p></div>
+          <label class="analytics-period">Period
+            <select id="dashboardPeriod" aria-label="Chart period">
+              <option value="3">Last 3 months</option><option value="6" selected>Last 6 months</option><option value="12">Last 12 months</option>
+            </select>
+          </label>
+        </div>
+        <div class="analytics-grid">
+          <article class="analytics-card analytics-trend">
+            <div class="analytics-card-heading"><div><b>Sales vs Purchase</b><small>Monthly posted invoice totals</small></div><span class="analytics-legend"><i class="legend-sales"></i>Sales <i class="legend-purchase"></i>Purchase</span></div>
+            <div id="dashboardTrendChart" class="trend-chart" role="img" aria-label="Monthly sales and purchase chart"><p class="chart-empty">Loading business data…</p></div>
+          </article>
+          <article class="analytics-card analytics-summary">
+            <div class="analytics-card-heading"><div><b>Period Summary</b><small>Selected chart period</small></div></div>
+            <div class="analytics-summary-row"><span>Sales Total</span><strong id="chartSalesTotal">₹0.00</strong></div>
+            <div class="analytics-summary-row"><span>Purchase Total</span><strong id="chartPurchaseTotal">₹0.00</strong></div>
+            <div class="analytics-summary-row"><span>Sales Invoices</span><strong id="chartSalesCount">0</strong></div>
+            <div class="analytics-summary-row"><span>Purchase Invoices</span><strong id="chartPurchaseCount">0</strong></div>
+            <p class="analytics-footnote">Only posted invoices are included. Profit and stock valuation are available in their respective verified reports.</p>
+          </article>
+        </div>
+      </section>
+      <section class="dashboard-quick-actions" aria-label="Quick actions">
+        <div class="analytics-heading"><div><p class="eyebrow">04 · QUICK ACCESS</p><h2>Quick Actions</h2></div></div>
+        <div class="quick-action-grid">
+          <a href="#billing" data-dashboard-action="sale"><span>＋</span><b>New Sale</b><small>Create sales invoice</small></a>
+          <a href="#billing" data-dashboard-action="purchase"><span>↙</span><b>New Purchase</b><small>Enter purchase bill</small></a>
+          <a href="#accounts"><span>₹</span><b>Receipt / Payment</b><small>Cash and bank entries</small></a>
+          <a href="#stockRegister"><span>▦</span><b>Stock Register</b><small>View item balances</small></a>
+          <a href="#ledger"><span>≡</span><b>Ledgers</b><small>Party account balances</small></a>
+          <a href="#accountingReports"><span>▤</span><b>Financial Reports</b><small>Trial Balance and P&amp;L</small></a>
+        </div>
       </section>
       </section>
       <section class="erp-command-center" aria-label="ERP Command Center">
