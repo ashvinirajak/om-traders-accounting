@@ -204,6 +204,7 @@
       const purchaseHeight = Math.max(2, bucket.purchases / maxValue * 100);
       return '<div class="trend-month"><div class="trend-bars"><span class="trend-bar trend-bar-sales" style="height:' + salesHeight.toFixed(2) + '%" title="Sales ' + escapeHtml(money(bucket.sales)) + '"></span><span class="trend-bar trend-bar-purchase" style="height:' + purchaseHeight.toFixed(2) + '%" title="Purchase ' + escapeHtml(money(bucket.purchases)) + '"></span></div><span class="trend-month-label">' + escapeHtml(bucket.label) + '</span></div>';
     }).join("");
+    $("dashboardTrendChart").style.gridTemplateColumns = "repeat(" + buckets.length + ", minmax(0, 1fr))";
   }
 
   $("dashboardPeriod")?.addEventListener("change", () => {
@@ -2176,6 +2177,14 @@
     if (id === "voucherBook" && !hasPermission("vouchers")) return;
     event.preventDefault();
     showPage(id);
+    const dashboardAction = link.dataset.dashboardAction;
+    if (dashboardAction === "sale" || dashboardAction === "purchase") {
+      const invoiceType = $("invoiceType");
+      if (invoiceType) {
+        invoiceType.value = dashboardAction;
+        invoiceType.dispatchEvent(new Event("change"));
+      }
+    }
   });
   window.addEventListener("hashchange", () => {
     const id = location.hash.slice(1);
