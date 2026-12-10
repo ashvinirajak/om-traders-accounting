@@ -150,3 +150,24 @@ The current production schema and `main` app were inspected without modifying th
 - The `manage-employees` Edge Function currently has platform `verify_jwt=false`; its handler must explicitly validate the caller's bearer token with Supabase Auth and verify active membership/role for the selected company before any employee operation.
 - The production schema inventory currently reports RLS enabled on all listed public tables. This is a useful baseline, not proof that cross-company isolation is implemented.
 
+
+
+## Company serial migration implementation
+
+A first additive migration has been authored at `supabase/migrations/20261210190000_add_company_serial_number.sql`.
+
+It:
+- Adds `businesses.company_serial_no` without changing legacy `owner_id`.
+- Backfills existing companies in stable `created_at,id` order, reserving `OMTLN0072521` as the first value when no earlier serial has been assigned.
+- Uses a database sequence for future serials; the database trigger overrides caller-supplied values on insert and rejects serial edits.
+- Adds a unique index, format check, and NOT NULL requirement.
+- Keeps the internal UUID `businesses.id` unchanged and does not use the serial as an authorization token.
+
+A disposable PostgreSQL 17 CI fixture and verification script were added:
+- `supabase/tests/company_serial_number_setup.sql`
+- `supabase/tests/company_serial_number_verification.sql`
+- `.github/workflows/company-serial-number-sql-test.yml`
+
+The CI test inserts a temporary company and verifies that the existing OM TRADERS receives `OMTLN0072521`, the next test company receives `OMTLN0072522`, duplicates are blocked, and the serial is immutable.
+
+**Scope boundary:** this migration does not yet enable multiple companies per login. The existing unique `businesses.owner_id` constraint, owner_id-based RLS, employee membership mapping, and app query filters remain unchanged. Create Company and Company Switcher must remain unavailable until the company_id/business_id tenancy migration and full isolation tests are complete.
