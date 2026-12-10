@@ -1,5 +1,5 @@
 -- Verify copied memberships, company isolation, and module permissions.
-do $$
+do $$$
 declare
   v_company_one uuid := '20000000-0000-4000-8000-000000000001';
   v_company_two uuid := '20000000-0000-4000-8000-000000000002';
