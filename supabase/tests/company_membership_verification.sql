@@ -79,7 +79,7 @@ begin
       null; -- Expected: RLS rejects an admin-role grant by an admin.
   end;
 end;
-$;
+$$;
 reset role;
 
 select 'company membership migration and permission checks passed' as result;
