@@ -34,6 +34,23 @@
       </form>
       <button id="installAppButton" class="secondary" type="button" hidden>Install LekhaNova App</button>
       <p id="loginMessage" class="message" role="status"></p>
+      <div class="auth-switch"><button id="showCreateAccount" class="secondary" type="button">Create New Account</button><span>पहले से अकाउंट है? Login करें।</span></div>
+      <section id="createAccountView" class="create-account-view hidden" aria-labelledby="createAccountTitle">
+        <div class="auth-divider"></div>
+        <h2 id="createAccountTitle">Create Your LekhaNova Account</h2>
+        <p class="muted">अपना बिज़नेस अकाउंट बनाएँ।</p>
+        <form id="createAccountForm" class="auth-form">
+          <label for="signupBusinessName">Business Name *</label><input id="signupBusinessName" required maxlength="150" autocomplete="organization" placeholder="आपके बिज़नेस का नाम">
+          <label for="signupOwnerName">Owner Name *</label><input id="signupOwnerName" required maxlength="120" autocomplete="name" placeholder="मालिक का पूरा नाम">
+          <label for="signupPhone">Mobile Number</label><input id="signupPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="मोबाइल नंबर">
+          <label for="signupEmail">Email *</label><input id="signupEmail" type="email" required autocomplete="email" placeholder="आपका ईमेल">
+          <label for="signupPassword">Create Password *</label><input id="signupPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="कम से कम 8 अक्षर">
+          <label for="signupConfirmPassword">Confirm Password *</label><input id="signupConfirmPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="पासवर्ड दोबारा लिखें">
+          <button class="primary" type="submit">Create Account</button>
+        </form>
+        <p id="signupMessage" class="message" role="status" aria-live="polite"></p>
+        <button id="backToLogin" class="text-button" type="button">← Back to Login</button>
+      </section>
       <p class="hint">Admin अपने खाते से Login करें। Business Owner, Employees पेज से स्टाफ को आमंत्रित करेगा; कर्मचारी ईमेल लिंक से अपना पासवर्ड सेट करेगा।</p>
     </section>
 
