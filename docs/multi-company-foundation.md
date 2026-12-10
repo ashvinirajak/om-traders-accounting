@@ -141,3 +141,12 @@ The current production schema and `main` app were inspected without modifying th
 - No production DDL, data update, RLS policy change, Edge Function deployment, or company creation has been performed.
 - No paid Supabase branch or compute has been created.
 - No company serial number has yet been assigned in production. `OMTLN0072521` is the approved target format/example, not a live database value.
+
+
+### Additional security inventory
+- The current schema has existing owner/admin/member read and write RLS policies across the accounting tables. These policies cannot be bulk-replaced with a broad policy; each must be rewritten and tested against company membership and module permissions.
+- Existing business/accounting triggers include: auth-user business provisioning, chart-of-accounts seeding after business insert, invoice-posting journal creation, invoice COGS refresh, and transaction journal creation. Each must propagate and validate the correct `business_id` when multi-company support is introduced.
+- The current database exposes nine SECURITY DEFINER accounting/permission functions to authenticated users (voucher create/update, invoice draft/create/update, stock adjustment, draft deletion, transaction update, and the legacy permission/admin helpers). Before a company-aware release, inspect every body and grant, ensure authorization is derived from `auth.uid()` plus active company membership, and introduce versioned company-aware RPCs. Do not revoke or repurpose old RPCs until app compatibility is proven.
+- The `manage-employees` Edge Function currently has platform `verify_jwt=false`; its handler must explicitly validate the caller's bearer token with Supabase Auth and verify active membership/role for the selected company before any employee operation.
+- The production schema inventory currently reports RLS enabled on all listed public tables. This is a useful baseline, not proof that cross-company isolation is implemented.
+
