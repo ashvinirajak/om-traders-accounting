@@ -1,0 +1,45 @@
+name: Company membership foundation test
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/company-membership-test.yml"
+  workflow_dispatch:
+
+jobs:
+  company-membership-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lekhanova_membership_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lekhanova_membership_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Prepare disposable auth and legacy membership fixture
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lekhanova_membership_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/company_membership_setup.sql
+      - name: Apply company membership foundation
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lekhanova_membership_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210210000_company_membership_foundation.sql
+      - name: Verify company isolation and permissions
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lekhanova_membership_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/company_membership_verification.sql
