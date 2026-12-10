@@ -106,9 +106,9 @@ Trial creation must happen atomically when a new company is created. Existing OM
 ## Company serial number (display identifier)
 
 - Assign every company a globally unique, automatically generated, permanent serial number at company creation.
-- Display format: `LN-000001`, `LN-000002`, `LN-000003` (fixed-width numeric sequence; expand naturally beyond six digits).
+- Display format: `OMTLN0072521`, `OMTLN0072522`, `OMTLN0072523` (seven-digit numeric sequence after the fixed prefix; expand naturally if the sequence exceeds seven digits).
 - The sequence is global across LekhaNova, not restarted per login or owner. This makes a serial number unambiguous when support/admin staff search across customers.
-- The existing OM TRADERS company is the first existing company and should receive `LN-000001` during the reviewed migration; the next newly created company receives the next available number. Before assigning it, migration must check that no serial number already exists and preserve any previously issued identifier.
+- Use the requested company-number format `OMTLN` + a seven-digit sequence. The existing OM TRADERS company should receive `OMTLN0072521` only after the migration checks that this identifier is unused; subsequent companies receive `OMTLN0072522`, `OMTLN0072523`, and so on. Before assigning it, migration must check that no serial number already exists and preserve any previously issued identifier.
 - Store it in a dedicated `company_serial_no` column with a UNIQUE constraint and NOT NULL after backfill. Generate it on the server/database using a sequence or equivalent atomic allocator; never calculate it in browser code or from row counts.
 - Never reuse a number after a company is archived/deleted. Company rename, owner change, or employee changes must not alter it.
 - Show the serial number in Company Switcher, Company Profile, Admin Panel, support lookup, and company list/search.
