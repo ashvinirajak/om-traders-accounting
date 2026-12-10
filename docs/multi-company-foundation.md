@@ -1,0 +1,103 @@
+# LekhaNova Multi-Company Foundation
+
+## Status
+
+Design and implementation checklist only. This branch does not change the live database, existing OM TRADERS records, or production authentication. No paid Supabase branch or service is required.
+
+## Confirmed product rules
+
+- One login can create and manage multiple companies.
+- Each company has separate profile, employees, ledgers, vouchers, invoices, stock, GST records, reports, and backups.
+- Employees are assigned to a specific company and receive company-scoped permissions.
+- Every newly created company receives its own 3-month free trial.
+- After trial expiry, preserve all records. Upgrade or export remains available; restrict new posting only after server-side subscription enforcement is ready.
+- Pricing and paid-plan limits remain configurable and are not invented in this implementation.
+- Existing OM TRADERS data must remain unchanged and accessible throughout rollout.
+
+## Current database facts verified read-only
+
+- `businesses` has one row for OM TRADERS and a UNIQUE constraint on `owner_id`.
+- `business_members` maps `owner_id` (Auth user) to `user_id`, with UNIQUE(owner_id,user_id).
+- Existing accounting tables use `owner_id` as the tenant key; many foreign keys still point to `auth.users`.
+- Current app resolves one `businessOwnerId` and filters accounting tables by `owner_id`.
+- Current signup trigger provisions one business per new Auth user.
+- Existing data currently maps to the OM TRADERS business; read-only orphan checks for parties, products, invoices, and transactions returned zero.
+- SECURITY DEFINER RPCs and journal/stock triggers use the old owner-based model and must be reviewed and upgraded before multiple companies are enabled.
+
+## Target tenancy model
+
+Use `businesses.id` as the company/tenant identifier (`business_id`). Keep legacy `owner_id` during a compatibility period; do not repurpose it as a company identifier because it has Auth-user foreign keys and existing RLS/RPC dependencies.
+
+### New membership model
+
+Create `business_memberships` with:
+- `business_id` -> businesses.id
+- `user_id` -> auth.users.id
+- `role` (owner/admin/employee)
+- `permissions` JSONB
+- `is_active`
+- created/updated timestamps
+- UNIQUE(business_id,user_id)
+
+A user may own or be an employee in multiple companies. Company ownership is represented by a membership row, not by a globally unique owner_id on businesses.
+
+### Data model migration
+
+Add nullable `business_id` columns to every tenant-owned table before making them NOT NULL:
+- parties, products, invoices, invoice_items, transactions, stock_movements
+- accounts, journal_entries, journal_entry_lines
+- accounting_vouchers, accounting_voucher_lines
+- invoice_edit_audit, stock_adjustments
+- payroll_employees, payroll_runs, payroll_items
+
+Backfill existing rows by joining each row's legacy `owner_id` to `businesses.owner_id`. Validate that no rows remain unassigned and that all parent/child rows resolve to the same business before enforcing NOT NULL and composite tenant-safe foreign keys.
+
+### Authorization
+
+- Add a company-aware permission function that resolves `auth.uid()` through `business_memberships`.
+- Add company-scoped SELECT/INSERT/UPDATE/DELETE RLS policies to every tenant-owned table.
+- Use `business_id` in all client reads/writes and all new RPCs.
+- Keep old RPCs available for the legacy single-company app until the new app is fully migrated; do not silently change their argument meaning.
+- Update invoice posting, journal creation, stock movements, COGS, payroll, and audit triggers to propagate and validate `business_id`.
+- Ensure child rows cannot reference a parent from another company.
+- SECURITY DEFINER routines must validate authenticated user membership and company permissions internally.
+
+## Subscription model
+
+Create a company-scoped subscription/trial record:
+- business_id (unique)
+- plan_code (trial/free/paid plan key)
+- status (trialing/active/expired/cancelled)
+- trial_started_at
+- trial_ends_at (trial start + 3 calendar months)
+- current_period_start / current_period_end
+- created_at / updated_at
+
+Trial creation must happen atomically when a new company is created. Existing OM TRADERS should not be silently enrolled into a newly started trial. On expiry, never delete or cascade-delete company data. Read-only/export and upgrade screens remain available. Enforce write restrictions in server-side RPCs/RLS only after the complete subscription-aware write path has been tested.
+
+## Required rollout stages
+
+1. **Compatibility foundation:** add membership/subscription tables and nullable business_id columns; backfill existing company IDs; add indexes. No frontend switcher yet.
+2. **Data integrity and authorization:** add tenant-safe foreign keys, membership functions, RLS, and v2 RPC/trigger functions. Verify cross-company denial using two test users/companies in an isolated free test environment; do not create a paid Supabase branch.
+3. **Application migration:** company picker/create-company UI; persist selected company in session state; scope every query and mutation by business_id; migrate employee invitations to company-scoped membership.
+4. **Trial and plans:** start a separate 3-month trial per company; add admin subscription views; enforce expiry without data loss; add configurable paid plans later.
+
+## Release gates (must all pass before production DB migration)
+
+- A full inventory of all table columns, constraints, indexes, policies, triggers, functions, storage policies, and Edge Functions.
+- SQL migration reviewed as one complete, repeatable, forward-only migration with a documented rollback/recovery plan.
+- All legacy records backfill to exactly one business.
+- Existing OM TRADERS record counts and financial totals match before/after.
+- Two-company isolation tests pass for every module and every RPC, including direct API calls.
+- Employees can belong to different companies with different permissions.
+- Invoice/journal/stock/payroll triggers remain company-scoped.
+- Trial expiry preserves all data and blocks only the intended write operations.
+- Supabase security/performance advisors checked.
+- User explicitly approves the production migration after reviewing the final SQL.
+
+## Non-goals for this stage
+
+- No production schema writes.
+- No deletion or renaming of existing owner_id columns.
+- No paid compute, paid SMTP, paid Supabase branch, or additional project.
+- No made-up subscription prices or usage quotas.
