@@ -31,7 +31,8 @@ insert into auth.users(id,email) values
  ('10000000-0000-4000-8000-000000000001','owner-one@example.test'),
  ('10000000-0000-4000-8000-000000000002','employee-one@example.test'),
  ('10000000-0000-4000-8000-000000000003','owner-two@example.test'),
- ('10000000-0000-4000-8000-000000000004','employee-two@example.test');
+ ('10000000-0000-4000-8000-000000000004','employee-two@example.test'),
+ ('10000000-0000-4000-8000-000000000005','admin-one@example.test');
 
 insert into public.businesses(id,owner_id,business_name) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','OM TRADERS'),
@@ -42,4 +43,6 @@ insert into public.business_members(owner_id,user_id,role,permissions,email,is_a
   '{"sales":true,"purchase":false,"stock":false,"parties":true,"vouchers":false,"reports":false}'::jsonb,
   'employee-one@example.test',true),
  ('10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','employee',
-  '{"sales":false,"reports":true}'::jsonb,'employee-two@example.test',true);
+  '{"sales":false,"reports":true}'::jsonb,'employee-two@example.test',true),
+ ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','admin',
+  '{"sales":true,"reports":true}'::jsonb,'admin-one@example.test',true);
