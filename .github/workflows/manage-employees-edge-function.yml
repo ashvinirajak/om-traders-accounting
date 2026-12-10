@@ -1,0 +1,24 @@
+name: Manage employees Edge Function validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/manage-employees/**"
+      - ".github/workflows/manage-employees-edge-function.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    name: Deno type check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check manage-employees function
+        run: deno check supabase/functions/manage-employees/index.ts
