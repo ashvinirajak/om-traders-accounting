@@ -134,8 +134,11 @@ create policy company_memberships_admin_insert
 on public.company_memberships
 for insert to authenticated
 with check (
-  role in ('admin', 'employee')
-  and private.is_company_admin(business_id)
+  private.is_company_owner(business_id)
+  or (
+    role = 'employee'
+    and private.is_company_admin(business_id)
+  )
 );
 
 drop policy if exists company_memberships_admin_update on public.company_memberships;
@@ -144,11 +147,17 @@ on public.company_memberships
 for update to authenticated
 using (
   role <> 'owner'
-  and private.is_company_admin(business_id)
+  and (
+    private.is_company_owner(business_id)
+    or (role = 'employee' and private.is_company_admin(business_id))
+  )
 )
 with check (
-  role in ('admin', 'employee')
-  and private.is_company_admin(business_id)
+  private.is_company_owner(business_id)
+  or (
+    role = 'employee'
+    and private.is_company_admin(business_id)
+  )
 );
 
 drop policy if exists company_memberships_admin_delete on public.company_memberships;
@@ -157,7 +166,10 @@ on public.company_memberships
 for delete to authenticated
 using (
   role <> 'owner'
-  and private.is_company_admin(business_id)
+  and (
+    private.is_company_owner(business_id)
+    or (role = 'employee' and private.is_company_admin(business_id))
+  )
 );
 
 comment on table public.company_memberships is
