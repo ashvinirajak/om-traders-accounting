@@ -1710,6 +1710,49 @@
     });
   }
 
+  $("showCreateAccount").addEventListener("click", () => {
+    $("loginForm").classList.add("hidden");
+    $("showCreateAccount").classList.add("hidden");
+    $("createAccountView").classList.remove("hidden");
+    $("loginMessage").textContent = "";
+  });
+  $("backToLogin").addEventListener("click", () => {
+    $("createAccountView").classList.add("hidden");
+    $("loginForm").classList.remove("hidden");
+    $("showCreateAccount").classList.remove("hidden");
+    setMessage("signupMessage", "");
+  });
+  $("createAccountForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!hasConfig || !client) return setMessage("signupMessage", "अभी Supabase से कनेक्शन उपलब्ध नहीं है।", true);
+    const businessName = $("signupBusinessName").value.trim();
+    const ownerName = $("signupOwnerName").value.trim();
+    const phone = $("signupPhone").value.trim();
+    const email = $("signupEmail").value.trim();
+    const password = $("signupPassword").value;
+    if (password !== $("signupConfirmPassword").value) return setMessage("signupMessage", "दोनों Password एक जैसे नहीं हैं।", true);
+    const button = $("createAccountForm").querySelector('button[type="submit"]');
+    button.disabled = true;
+    setMessage("signupMessage", "आपका अकाउंट बनाया जा रहा है…");
+    try {
+      const { data, error } = await client.auth.signUp({
+        email, password,
+        options: { data: { full_name: ownerName, business_name: businessName, phone } }
+      });
+      if (error) throw error;
+      if (data.session) {
+        setMessage("signupMessage", "अकाउंट बन गया। LekhaNova खुल रहा है…");
+      } else {
+        setMessage("signupMessage", "अकाउंट बन गया। अपने Email में verification link खोलें, फिर Login करें।");
+      }
+      $("createAccountForm").reset();
+    } catch (error) {
+      setMessage("signupMessage", error.message || "अकाउंट नहीं बन पाया।", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $("loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!hasConfig) return showLogin("पहले config.js में Supabase publishable/anon key जोड़ें।");
