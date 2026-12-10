@@ -101,3 +101,16 @@ Trial creation must happen atomically when a new company is created. Existing OM
 - No deletion or renaming of existing owner_id columns.
 - No paid compute, paid SMTP, paid Supabase branch, or additional project.
 - No made-up subscription prices or usage quotas.
+
+
+## Company serial number (display identifier)
+
+- Assign every company a globally unique, automatically generated, permanent serial number at company creation.
+- Display format: `LN-000001`, `LN-000002`, `LN-000003` (fixed-width numeric sequence; expand naturally beyond six digits).
+- The sequence is global across LekhaNova, not restarted per login or owner. This makes a serial number unambiguous when support/admin staff search across customers.
+- The existing OM TRADERS company is the first existing company and should receive `LN-000001) during the reviewed migration; the next newly created company receives the next available number. Before assigning it, migration must check that no serial number already exists and preserve any previously issued identifier.
+- Store it in a dedicated `company_serial_no` column with a UNIQUE constraint and NOT NULL after backfill. Generate it on the server/database using a sequence or equivalent atomic allocator; never calculate it in browser code or from row counts.
+- Never reuse a number after a company is archived/deleted. Company rename, owner change, or employee changes must not alter it.
+- Show the serial number in Company Switcher, Company Profile, Admin Panel, support lookup, and company list/search.
+- Keep `businesses.id` (UUID) as the internal relational/security key. The serial number is a human-friendly reference only, not an authorization token and not a replacement for UUID/RLS checks.
+- Migration release gate: verify all existing companies have exactly one unique serial, concurrent company creation cannot duplicate a number, and existing OM TRADERS data/counts/totals remain unchanged.
