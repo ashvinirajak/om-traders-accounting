@@ -157,10 +157,11 @@
     ]);
     for (const result of [business, sales, purchases, customers, products]) if (result.error) throw result.error;
     const profile = business.data;
-    $("businessTitle").textContent = profile?.business_name || "OM TRADERS";
-    $("gatewayCompanyLabel").textContent = profile?.business_name || "OM TRADERS";
-    $("businessName").value = profile?.business_name || "OM TRADERS";
-    $("businessPhone").value = profile?.phone || "";
+    const signupProfile = currentUser?.user_metadata || {};
+    $("businessTitle").textContent = profile?.business_name || signupProfile.business_name || "OM TRADERS";
+    $("gatewayCompanyLabel").textContent = profile?.business_name || signupProfile.business_name || "OM TRADERS";
+    $("businessName").value = profile?.business_name || signupProfile.business_name || "OM TRADERS";
+    $("businessPhone").value = profile?.phone || signupProfile.phone || "";
     $("businessGstin").value = profile?.gstin || "";
     $("businessAddress").value = profile?.address || "";
     $("setupNotice").classList.toggle("hidden", Boolean(profile));
