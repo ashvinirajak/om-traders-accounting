@@ -51,6 +51,19 @@
         <p id="signupMessage" class="message" role="status" aria-live="polite"></p>
         <button id="backToLogin" class="text-button" type="button">← Back to Login</button>
       </section>
+      <section id="passwordSetupView" class="create-account-view hidden" aria-labelledby="passwordSetupTitle">
+        <div class="auth-divider"></div>
+        <h2 id="passwordSetupTitle">Set Your Password / पासवर्ड बनाएँ</h2>
+        <p class="muted">Invitation स्वीकार करने के लिए अपना नया पासवर्ड बनाएँ।</p>
+        <form id="passwordSetupForm" class="auth-form">
+          <label for="newEmployeePassword">New Password *</label>
+          <input id="newEmployeePassword" type="password" required minlength="8" autocomplete="new-password" placeholder="कम से कम 8 अक्षर">
+          <label for="confirmEmployeePassword">Confirm Password *</label>
+          <input id="confirmEmployeePassword" type="password" required minlength="8" autocomplete="new-password" placeholder="पासवर्ड दोबारा लिखें">
+          <button id="saveEmployeePassword" class="primary" type="submit">Save Password & Continue</button>
+        </form>
+        <p id="passwordSetupMessage" class="message" role="status" aria-live="polite"></p>
+      </section>
       <p class="hint">Admin अपने खाते से Login करें। Business Owner, Employees पेज से स्टाफ को आमंत्रित करेगा; कर्मचारी ईमेल लिंक से अपना पासवर्ड सेट करेगा।</p>
       <div class="support-contact" aria-label="LekhaNova support"><strong>Support / सहायता</strong><a href="tel:+918349730495">Call: 8349730495</a><a href="mailto:ashvinirajak10@gmail.com">Email: ashvinirajak10@gmail.com</a></div>
     </section>
