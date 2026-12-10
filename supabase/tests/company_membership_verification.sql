@@ -66,17 +66,18 @@ on conflict (business_id,user_id) do nothing;
 do $
 declare v_count integer;
 begin
-  insert into public.company_memberships
-    (business_id,user_id,role,permissions,email,is_active)
-  values
-    ('20000000-0000-4000-8000-000000000001',
-     '10000000-0000-4000-8000-000000000003',
-     'admin','{}'::jsonb,'second-admin@example.test',true)
-  on conflict (business_id,user_id) do nothing;
-  get diagnostics v_count = row_count;
-  if v_count <> 0 then
+  begin
+    insert into public.company_memberships
+      (business_id,user_id,role,permissions,email,is_active)
+    values
+      ('20000000-0000-4000-8000-000000000001',
+       '10000000-0000-4000-8000-000000000003',
+       'admin','{}'::jsonb,'second-admin@example.test',true);
     raise exception 'Admin must not be able to grant admin role';
-  end if;
+  exception
+    when insufficient_privilege then
+      null; -- Expected: RLS rejects an admin-role grant by an admin.
+  end;
 end;
 $;
 reset role;
