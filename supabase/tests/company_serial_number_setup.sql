@@ -13,7 +13,7 @@ end;
 $$;
 
 create table public.businesses (
-  id uuid primary key,
+  id uuid primary key default gen_random_uuid(),
   owner_id uuid not null unique,
   business_name text not null,
   created_at timestamptz not null default now()
