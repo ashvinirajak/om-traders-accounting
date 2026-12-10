@@ -63,7 +63,7 @@ values
    '10000000-0000-4000-8000-000000000004',
    'employee','{"sales":true}'::jsonb,'employee-two@example.test',true)
 on conflict (business_id,user_id) do nothing;
-do $
+do $$
 declare v_count integer;
 begin
   begin
