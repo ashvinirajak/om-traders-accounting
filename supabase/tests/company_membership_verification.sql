@@ -63,7 +63,7 @@ reset role;
 -- Owners cannot create a second owner or change the protected owner row.
 set request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 set role authenticated;
-do $
+do $$
 declare v_count integer;
 begin
   begin
@@ -81,7 +81,7 @@ begin
   get diagnostics v_count = row_count;
   if v_count <> 0 then raise exception 'Owner membership must remain immutable'; end if;
 end;
-$;
+$$;
 reset role;
 
 select 'company membership migration and permission checks passed' as result;
