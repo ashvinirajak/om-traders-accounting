@@ -3,6 +3,13 @@
   const config = window.OM_TRADERS_CONFIG || {};
   const hasConfig = config.supabaseUrl && config.supabaseAnonKey &&
     !config.supabaseAnonKey.includes("PASTE_YOUR");
+  // Capture the callback type before Supabase processes and may clean the URL fragment.
+  const initialAuthCallback = (() => {
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const queryParams = new URLSearchParams(location.search);
+    return ["invite", "recovery"].includes(hashParams.get("type")) ||
+      ["invite", "recovery"].includes(queryParams.get("type")) || queryParams.has("code");
+  })();
   let client = null;
   let currentUser = null;
   let businessOwnerId = null;
@@ -41,11 +48,7 @@
   }
 
   function isPasswordSetupLink() {
-    if (passwordSetupCompleted) return false;
-    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
-    const queryParams = new URLSearchParams(location.search);
-    return ["invite", "recovery"].includes(hashParams.get("type")) ||
-      ["invite", "recovery"].includes(queryParams.get("type")) || queryParams.has("code");
+    return !passwordSetupCompleted && initialAuthCallback;
   }
   function showPasswordSetup() {
     $("loginView").classList.remove("hidden");
