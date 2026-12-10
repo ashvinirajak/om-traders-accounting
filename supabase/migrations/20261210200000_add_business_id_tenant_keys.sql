@@ -134,36 +134,39 @@ end;
 $$;
 
 -- Prevent a child row from pointing to a parent in another company.
+-- Preserve the original delete behavior of each existing foreign key.
 do $$
 declare
   v_child text;
   v_column text;
   v_parent text;
   v_constraint text;
+  v_delete_action text;
   v_pair text[];
 begin
   foreach v_pair slice 1 in array array[
-    ['invoice_items','invoice_id','invoices','invoice_items_invoice_business_fkey'],
-    ['invoice_items','product_id','products','invoice_items_product_business_fkey'],
-    ['transactions','party_id','parties','transactions_party_business_fkey'],
-    ['transactions','invoice_id','invoices','transactions_invoice_business_fkey'],
-    ['stock_movements','product_id','products','stock_movements_product_business_fkey'],
-    ['stock_movements','invoice_id','invoices','stock_movements_invoice_business_fkey'],
-    ['stock_movements','invoice_item_id','invoice_items','stock_movements_invoice_item_business_fkey'],
-    ['accounting_voucher_lines','voucher_id','accounting_vouchers','voucher_lines_voucher_business_fkey'],
-    ['accounting_voucher_lines','account_id','accounts','voucher_lines_account_business_fkey'],
-    ['journal_entry_lines','journal_entry_id','journal_entries','journal_lines_entry_business_fkey'],
-    ['journal_entry_lines','account_id','accounts','journal_lines_account_business_fkey'],
-    ['invoice_edit_audit','invoice_id','invoices','invoice_edit_audit_invoice_business_fkey'],
-    ['stock_adjustments','product_id','products','stock_adjustments_product_business_fkey'],
-    ['payroll_items','payroll_run_id','payroll_runs','payroll_items_run_business_fkey'],
-    ['payroll_items','payroll_employee_id','payroll_employees','payroll_items_employee_business_fkey']
+    ['invoice_items','invoice_id','invoices','invoice_items_invoice_business_fkey','CASCADE'],
+    ['invoice_items','product_id','products','invoice_items_product_business_fkey','NO ACTION'],
+    ['transactions','party_id','parties','transactions_party_business_fkey','NO ACTION'],
+    ['transactions','invoice_id','invoices','transactions_invoice_business_fkey','NO ACTION'],
+    ['stock_movements','product_id','products','stock_movements_product_business_fkey','NO ACTION'],
+    ['stock_movements','invoice_id','invoices','stock_movements_invoice_business_fkey','NO ACTION'],
+    ['stock_movements','invoice_item_id','invoice_items','stock_movements_invoice_item_business_fkey','NO ACTION'],
+    ['accounting_voucher_lines','voucher_id','accounting_vouchers','voucher_lines_voucher_business_fkey','RESTRICT'],
+    ['accounting_voucher_lines','account_id','accounts','voucher_lines_account_business_fkey','RESTRICT'],
+    ['journal_entry_lines','journal_entry_id','journal_entries','journal_lines_entry_business_fkey','CASCADE'],
+    ['journal_entry_lines','account_id','accounts','journal_lines_account_business_fkey','NO ACTION'],
+    ['invoice_edit_audit','invoice_id','invoices','invoice_edit_audit_invoice_business_fkey','CASCADE'],
+    ['stock_adjustments','product_id','products','stock_adjustments_product_business_fkey','NO ACTION'],
+    ['payroll_items','payroll_run_id','payroll_runs','payroll_items_run_business_fkey','CASCADE'],
+    ['payroll_items','payroll_employee_id','payroll_employees','payroll_items_employee_business_fkey','RESTRICT']
   ]
   loop
     v_child := v_pair[1];
     v_column := v_pair[2];
     v_parent := v_pair[3];
     v_constraint := v_pair[4];
+    v_delete_action := v_pair[5];
 
     if not exists (
       select 1 from pg_constraint
@@ -171,8 +174,8 @@ begin
         and conname = v_constraint
     ) then
       execute format(
-        'alter table public.%I add constraint %I foreign key (%I, business_id) references public.%I (id, business_id) on delete restrict not valid',
-        v_child, v_constraint, v_column, v_parent
+        'alter table public.%I add constraint %I foreign key (%I, business_id) references public.%I (id, business_id) on delete %s not valid',
+        v_child, v_constraint, v_column, v_parent, v_delete_action
       );
     end if;
 
