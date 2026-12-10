@@ -59,4 +59,29 @@ end;
 $$;
 reset role;
 
+
+-- Owners cannot create a second owner or change the protected owner row.
+set request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+set role authenticated;
+do $
+declare v_count integer;
+begin
+  begin
+    insert into public.company_memberships (business_id,user_id,role,permissions,email,is_active)
+    values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004',
+            'owner','{}'::jsonb,'second-owner@example.test',true);
+    raise exception 'Owner unexpectedly created another owner';
+  exception when insufficient_privilege then
+    null; -- Expected: owner role is only provisioned by the trusted migration path.
+  end;
+
+  update public.company_memberships set role='admin'
+    where business_id='20000000-0000-4000-8000-000000000001'
+      and user_id='10000000-0000-4000-8000-000000000001';
+  get diagnostics v_count = row_count;
+  if v_count <> 0 then raise exception 'Owner membership must remain immutable'; end if;
+end;
+$;
+reset role;
+
 select 'company membership migration and permission checks passed' as result;
