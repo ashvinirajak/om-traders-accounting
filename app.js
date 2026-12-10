@@ -42,6 +42,9 @@
   function showLogin(message = "") {
     $("loginView").classList.remove("hidden");
     $("appView").classList.add("hidden");
+    $("createAccountView").classList.add("hidden");
+    $("loginForm").classList.remove("hidden");
+    $("showCreateAccount").classList.remove("hidden");
     $("loginMessage").textContent = message;
   }
   function showApp() {
