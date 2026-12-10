@@ -1,12 +1,13 @@
--- Read-only verification for 20261210190000_add_company_serial_number.sql.
--- Run only against a local disposable database after applying the migration.
--- These assertions do not change application data.
+-- Verification for 20261210190000_add_company_serial_number.sql.
+-- Run only against a disposable local PostgreSQL database after applying the migration.
+-- This test inserts one temporary test company and advances the local serial sequence.
 
 do $$
 declare
   v_bad_count bigint;
   v_om_traders_serial text;
   v_test_value text;
+  v_test_owner uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 begin
   if not exists (
     select 1
@@ -64,9 +65,12 @@ begin
     raise exception 'Expected legacy OM TRADERS serial OMTLN0072521; found %', v_om_traders_serial;
   end if;
 
-  v_test_value := 'OMTLN' || lpad(nextval('public.lekhanova_company_serial_seq'::regclass)::text,7,'0');
-  if v_test_value !~ '^OMTLN[0-9]{7}$' then
-    raise exception 'Serial sequence generated invalid value: %', v_test_value;
+  insert into public.businesses(owner_id, business_name)
+  values (v_test_owner, 'LekhaNova Serial Test Company')
+  returning company_serial_no into v_test_value;
+
+  if v_test_value <> 'OMTLN0072522' then
+    raise exception 'Expected next generated serial OMTLN0072522; found %', v_test_value;
   end if;
 
   begin
