@@ -8,6 +8,7 @@
   let businessOwnerId = null;
   let currentRole = null;
   let currentPermissions = {};
+  let passwordSetupCompleted = false;
   let partiesCache = [];
   let productsCache = [];
   let accountingAccountsCache = [];
@@ -39,10 +40,27 @@
     return message;
   }
 
+  function isPasswordSetupLink() {
+    if (passwordSetupCompleted) return false;
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const queryParams = new URLSearchParams(location.search);
+    return ["invite", "recovery"].includes(hashParams.get("type")) ||
+      ["invite", "recovery"].includes(queryParams.get("type")) || queryParams.has("code");
+  }
+  function showPasswordSetup() {
+    $("loginView").classList.remove("hidden");
+    $("appView").classList.add("hidden");
+    $("createAccountView").classList.add("hidden");
+    $("passwordSetupView").classList.remove("hidden");
+    $("loginForm").classList.add("hidden");
+    $("showCreateAccount").classList.add("hidden");
+    $("loginMessage").textContent = "";
+  }
   function showLogin(message = "") {
     $("loginView").classList.remove("hidden");
     $("appView").classList.add("hidden");
     $("createAccountView").classList.add("hidden");
+    $("passwordSetupView").classList.add("hidden");
     $("loginForm").classList.remove("hidden");
     $("showCreateAccount").classList.remove("hidden");
     $("loginMessage").textContent = message;
@@ -1678,6 +1696,7 @@
     if (error) return showLogin(error.message);
     if (data.session?.user) {
       currentUser = data.session.user;
+      if (isPasswordSetupLink()) return showPasswordSetup();
       try {
         await loadBusinessContext();
         showApp();
@@ -1695,6 +1714,7 @@
       currentRole = null;
       currentPermissions = {};
       if (!currentUser) showLogin();
+      else if (isPasswordSetupLink() || _event === "PASSWORD_RECOVERY") showPasswordSetup();
       else {
         setTimeout(async () => {
           try {
@@ -1763,6 +1783,32 @@
     setMessage("loginMessage", "Login हो रहा है…");
     const { error } = await client.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
     if (error) setMessage("loginMessage", error.message, true);
+  });
+  $("passwordSetupForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!client || !currentUser) return setMessage("passwordSetupMessage", "Invitation link दोबारा खोलें और फिर प्रयास करें।", true);
+    const password = $("newEmployeePassword").value;
+    if (password !== $("confirmEmployeePassword").value)
+      return setMessage("passwordSetupMessage", "दोनों Password एक जैसे नहीं हैं।", true);
+    const button = $("saveEmployeePassword");
+    button.disabled = true;
+    setMessage("passwordSetupMessage", "Password सुरक्षित किया जा रहा है…");
+    try {
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      passwordSetupCompleted = true;
+      window.history.replaceState(null, document.title, window.location.pathname);
+      $("passwordSetupForm").reset();
+      $("passwordSetupView").classList.add("hidden");
+      await loadBusinessContext();
+      showApp();
+      await loadWorkspaceData();
+      setMessage("passwordSetupMessage", "Password सेट हो गया।");
+    } catch (error) {
+      setMessage("passwordSetupMessage", "Password सेट नहीं हुआ: " + (error.message || error), true);
+    } finally {
+      button.disabled = false;
+    }
   });
   $("appRefreshButton").addEventListener("click", () => {
     const button = $("appRefreshButton");
