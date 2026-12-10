@@ -114,3 +114,30 @@ Trial creation must happen atomically when a new company is created. Existing OM
 - Show the serial number in Company Switcher, Company Profile, Admin Panel, support lookup, and company list/search.
 - Keep `businesses.id` (UUID) as the internal relational/security key. The serial number is a human-friendly reference only, not an authorization token and not a replacement for UUID/RLS checks.
 - Migration release gate: verify all existing companies have exactly one unique serial, concurrent company creation cannot duplicate a number, and existing OM TRADERS data/counts/totals remain unchanged.
+
+
+## Verified implementation audit (read-only, 2026-12-10)
+
+The current production schema and `main` app were inspected without modifying the database.
+
+### Current blockers confirmed
+- `businesses.owner_id` is UNIQUE, so the current schema allows one business per owner.
+- The current signup trigger `provision_business_for_new_user()` creates a business using `owner_id = auth.users.id` and inserts an owner row in `business_members`; it uses `ON CONFLICT (owner_id) DO NOTHING`.
+- `app.js` resolves one `businessOwnerId` in `loadBusinessContext()` and most accounting reads/writes filter by `owner_id`. The UI currently has one company label/profile and no real company selector.
+- `business_members` is currently keyed by `owner_id,user_id`, not `business_id,user_id`.
+- Tenant-owned records span parties, products, invoices, invoice_items, transactions, stock_movements, accounts, journal_entries, journal_entry_lines, accounting_vouchers, accounting_voucher_lines, invoice_edit_audit, stock_adjustments, payroll_employees, payroll_runs, and payroll_items. Child-table foreign keys currently reference parent row IDs without a company component.
+- Existing `businesses.id` is the natural stable internal tenant key. Keep it as UUID; use `company_serial_no` only as a unique human-readable identifier.
+
+### Required safe rollout
+1. Create a database-backed atomic serial allocator and add `businesses.company_serial_no` with a unique constraint. Backfill existing businesses only after checking for collisions; preserve any already-issued value. For the first legacy company, use `OMTLN0072521` only if unused. New companies continue from the reserved sequence.
+2. Add a company-membership relation keyed by `business_id,user_id`, preserving legacy `business_members` during compatibility.
+3. Add nullable `business_id` to every tenant table listed above; backfill via the existing `owner_id -> businesses.id` mapping. Verify no null/orphan/mismatched parent-child references before adding NOT NULL and composite tenant-safe foreign keys.
+4. Add company-aware RLS and authorization helpers that derive access from the authenticated user's active membership. Never trust a client-supplied owner/business ID as authorization.
+5. Add new company-aware RPC versions and update triggers/Edge Functions to validate membership and carry `business_id`. Keep existing RPC signatures until all callers are migrated and tested.
+6. Update the app to load the user's authorized company list, select a company, persist the active company safely, and scope every read/write/export/backup/payroll operation to its `business_id`. A company switch must refresh all workspace state.
+7. Test two companies under one login, two users sharing one company, employee permissions, cross-company reads/writes, RPCs, triggers, backup/restore, and trial expiry. Confirm existing OM TRADERS row counts, ledger balances, stock, invoices, and reports are unchanged.
+
+### Explicitly not done
+- No production DDL, data update, RLS policy change, Edge Function deployment, or company creation has been performed.
+- No paid Supabase branch or compute has been created.
+- No company serial number has yet been assigned in production. `OMTLN0072521` is the approved target format/example, not a live database value.
