@@ -134,10 +134,13 @@ create policy company_memberships_admin_insert
 on public.company_memberships
 for insert to authenticated
 with check (
-  private.is_company_owner(business_id)
-  or (
-    role = 'employee'
-    and private.is_company_admin(business_id)
+  role in ('admin', 'employee')
+  and (
+    private.is_company_owner(business_id)
+    or (
+      role = 'employee'
+      and private.is_company_admin(business_id)
+    )
   )
 );
 
@@ -153,10 +156,13 @@ using (
   )
 )
 with check (
-  private.is_company_owner(business_id)
-  or (
-    role = 'employee'
-    and private.is_company_admin(business_id)
+  role <> 'owner'
+  and (
+    private.is_company_owner(business_id)
+    or (
+      role = 'employee'
+      and private.is_company_admin(business_id)
+    )
   )
 );
 
